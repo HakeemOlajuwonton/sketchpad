@@ -627,7 +627,7 @@ html.ui-corridors, html.ui-corridors body{margin:0; height:100%; overflow:hidden
 
 </div>
 <div class="pane-ctl">
-<h1>Plotter Sketchpad <span style="color:var(--dim);font-weight:400"><a href="https://hakeemolajuwonton.github.io/sketchpad/changelog.html" target="_blank" rel="noopener" title="What&rsquo;s new">v454</a> &mdash; Corridors: Fly through films the drawing on the sheet, keyframes from the view you framed</span> <a id="scoutlink" href="https://hakeemolajuwonton.github.io/sketchpad/scout/" target="_blank" rel="noopener" title="Corridor City in the browser: fly round it, then render the view here" style="font-weight:400;font-size:.85em;white-space:nowrap">Fly through Corridor City &#8599;</a></h1>
+<h1>Plotter Sketchpad <span style="color:var(--dim);font-weight:400"><a href="https://hakeemolajuwonton.github.io/sketchpad/changelog.html" target="_blank" rel="noopener" title="What&rsquo;s new">v455</a> &mdash; Corridors: the live view hides what the drawing hides, faces painted far to near</span> <a id="scoutlink" href="https://hakeemolajuwonton.github.io/sketchpad/scout/" target="_blank" rel="noopener" title="Corridor City in the browser: fly round it, then render the view here" style="font-weight:400;font-size:.85em;white-space:nowrap">Fly through Corridor City &#8599;</a></h1>
 <p class="sub">Turn knobs. Reroll. When it looks like something, download the SVG.</p>
 
 <section class="fold" id="fold_pick"><h2>Pick engine<span class="cnt"></span></h2>
@@ -45331,6 +45331,11 @@ function corridorCamera(p,PL,plans,THM,camera){
 function sceneEdges(conts){
   /* an open-addressed hash on the twelve quantised ends (0.1 m), either direction */
   var cap=1<<16, HK=new Int32Array(cap*6), HU=new Uint8Array(cap), used=0, S=[], K=[], KIND={}, NK=0, nparts=0;
+  /* ROW 529: THE FACES TOO, so the live view can hide what the drawing hides. Every part face of three points or more,
+     its points in world metres (FP, x y z), where each starts (FO, in points, one more than the faces) and its kind
+     (FK); FR marks an edge that belongs to no face (a container's plan outline). The edges and their order are
+     unchanged; n stays the edge count. */
+  var FP=[], FO=[0], FK=[], FR=[], free=0;
   function slot(T,U,c,a0,a1,a2,b0,b1,b2){
     var h=(Math.imul(a0,73856093)^Math.imul(a1,19349663)^Math.imul(a2,83492791)^Math.imul(b0,2654435761|0)^Math.imul(b1,40503)^Math.imul(b2,2246822519|0))&(c-1);
     for(;;){ if(!U[h]) return h; var o=6*h; if(T[o]===a0&&T[o+1]===a1&&T[o+2]===a2&&T[o+3]===b0&&T[o+4]===b1&&T[o+5]===b2) return -1-h; h=(h+1)&(c-1); }
@@ -45346,16 +45351,18 @@ function sceneEdges(conts){
     if(a0>b0 || (a0===b0 && (a1>b1 || (a1===b1 && a2>b2)))){ t=a0; a0=b0; b0=t; t=a1; a1=b1; b1=t; t=a2; a2=b2; b2=t; }
     var h=slot(HK,HU,cap,a0,a1,a2,b0,b1,b2); if(h<0) return;
     HU[h]=1; var o=6*h; HK[o]=a0; HK[o+1]=a1; HK[o+2]=a2; HK[o+3]=b0; HK[o+4]=b1; HK[o+5]=b2;
-    S.push(a0/10,a1/10,a2/10,b0/10,b1/10,b2/10); K.push(k);
+    S.push(a0/10,a1/10,a2/10,b0/10,b1/10,b2/10); K.push(k); FR.push(free);
     if(++used>cap*0.6) grow();
   }
   conts.forEach(function(C){
     var kn=C.kind||'?'; if(!(kn in KIND)) KIND[kn]=NK++; var k=KIND[kn];
     if(C.parts && C.parts.length){ C.parts.forEach(function(P){ nparts++; P.faces.forEach(function(f){ var pts=f.pts, i;
-      for(i=0;i<pts.length;i++) seg(pts[i],pts[(i+1)%pts.length],k); }); }); }
-    else if(C.poly){ var Q=C.poly, i; for(i=0;i<Q.length;i++) seg(Q[i],Q[(i+1)%Q.length],k); }
+      free=0; for(i=0;i<pts.length;i++) seg(pts[i],pts[(i+1)%pts.length],k);
+      if(pts.length>=3){ for(i=0;i<pts.length;i++) FP.push(pts[i][0],pts[i][1],pts[i][2]||0); FO.push(FP.length/3); FK.push(k); } }); }); }
+    else if(C.poly){ var Q=C.poly, i; free=1; for(i=0;i<Q.length;i++) seg(Q[i],Q[(i+1)%Q.length],k); }
   });
-  return {scene:true, segs:new Float32Array(S), kinds:new Uint8Array(K), KIND:KIND, n:K.length, conts:conts.length, parts:nparts};
+  return {scene:true, segs:new Float32Array(S), kinds:new Uint8Array(K), KIND:KIND, n:K.length, conts:conts.length, parts:nparts,
+          fpts:new Float32Array(FP), foff:new Uint32Array(FO), fkinds:new Uint8Array(FK), nf:FK.length, free:new Uint8Array(FR)};
 }
 function corridorDraw(p,plans,THM,camera){
   p=corridorKnobs(p,THM);
@@ -51098,6 +51105,8 @@ function corToolsSync(){
   else if(tool==='inspect' || CORF.space) h=CORFINSPECT;
   else if(fr && SCOUT.vary) h='Twelve views round this one: click one to take it'+CORFTAIL;
   else if(kc){ var m=fr?SCOUT.mode:corFrameMode(); h=m?CORFHELP[m]+CORFTAIL:(street && !abs?CORFNOCAM:''); }
+  /* row 529: a scene too big to paint its faces while moving says so */
+  if(fr && !SCOUT.vary && SCOUT.scn && SCOUT.scn.slow) h=(h?h+' ':'')+'Drawing faces when you stop.';
   var hl=document.getElementById('corFrameHelp'); if(hl) hl.textContent=h;
   if(fr || CORF.pending){ var meta=document.getElementById('corMeta'); if(meta) meta.textContent=corFlyPlaying()?'Fly through — playing on the sheet':'Framing — draws when you stop'; }
   corFlySync();   /* row 528 */
@@ -51241,8 +51250,35 @@ var CORFL={wired:false, resume:false, wait:false, h:-1};
    kept in memory (FILMDB without IndexedDB, as under jsdom) */
 window.__corFlight=function(){ var P=filmPath(); return {open:corFlyIsOpen(), placed:corFlyPlaced(), playing:corFlyPlaying(), at:FILM.at,
   keys:JSON.parse(JSON.stringify(P.keys)), secs:P.secs, fps:P.fps, run:!!FILM.run, hold:!!FILM.hold, scoutOn:!!SCOUT.on, host:SCOUT.host}; };
-window.__corPaint=function(){ return {gen:BUILDGEN, built:BUILT?BUILT.gen:-1, painted:!!(PAINTED && PAINTED.b===BUILT), draft:!!(BUILT && BUILT.draft),
-  W:W, H:H, pgw:PGW, pgh:PGH, s:VIEW.s, ox:VIEW.ox, oy:VIEW.oy, scout:!!SCOUT.on}; };
+window.__corPaint=function(){ var S=SCOUT.scn; return {gen:BUILDGEN, built:BUILT?BUILT.gen:-1, painted:!!(PAINTED && PAINTED.b===BUILT), draft:!!(BUILT && BUILT.draft),
+  W:W, H:H, pgw:PGW, pgh:PGH, s:VIEW.s, ox:VIEW.ox, oy:VIEW.oy, scout:!!SCOUT.on,
+  /* row 529: the live view's last paint -- its ms, whether it painted faces, how many, and the scene's budget */
+  ms:SCOUT.ms, faced:!!SCOUT.faced, movedAt:SCOUT.movedAt||0, fdrawn:S?S.fdrawn||0:0, nf:S?S.nf:0, n:S?S.n:0, fms:S?S.fms.slice():[], slow:!!(S&&S.slow)}; };
+/* row 529: the scene as the live view stands now, for corfly FV2's own z-buffer -- read only, nothing here paints. Each
+   face's points on the canvas (device px), with a nearness w per point (1/depth in perspective, -depth in isometric:
+   larger is nearer), clipped to the near plane (a point the clip made is flagged, so its cut edge is no edge); the
+   free edges the same way; the rectangle the view is clipped to. Float32 [x, y, w, cut] per point, base64. */
+window.__corScene=function(){
+  if(!SCOUT.on || !SCOUT.scn || !SCOUT.scn.nf || !SCOUT.V) return null;
+  var S=SCOUT.scn, K=scoutCamera(SCOUT.V), NE=K.near, ISO=K.ISO, FO=S.foff, n=FO[S.nf], Q=new Float64Array(n*5), E=new Float64Array(S.n*10);
+  K.batch(S.fpts,n,Q); K.batch(S.segs,S.n*2,E);
+  var vs=VIEW.s*W, vox=VIEW.ox*W, voy=VIEW.oy*H, P=[], PO=[0], L=[];
+  function pt(A,o,cut){ var z=A[o+2]; if(cut) z=NE;
+    var q=cut?K.scr([A[o],A[o+1],NE]):[A[o+3],A[o+4]]; return [q[0]*vs+vox, q[1]*vs+voy, ISO?-z:1/z, cut?1:0]; }
+  function cutAt(A,a,b){ var t=(NE-A[a+2])/(A[b+2]-A[a+2]), T=[A[a]+(A[b]-A[a])*t, A[a+1]+(A[b+1]-A[a+1])*t, NE];
+    var q=K.scr(T); return [q[0]*vs+vox, q[1]*vs+voy, ISO?-NE:1/NE, 1]; }
+  for(var f=0;f<S.nf;f++){ var s0=FO[f], m=FO[f+1]-s0, out=[];
+    for(var j=0;j<m;j++){ var a=5*(s0+j), b=5*(s0+(j+1)%m), ia=ISO||Q[a+2]>=NE, ib=ISO||Q[b+2]>=NE;
+      if(ia) out.push(pt(Q,a,0)); if(ia!==ib) out.push(cutAt(Q,a,b)); }
+    if(out.length<3) continue; out.forEach(function(v){ P.push(v[0],v[1],v[2],v[3]); }); PO.push(P.length/4); }
+  for(var i=0;i<S.n;i++){ if(!S.free[i]) continue; var a2=10*i, b2=a2+5, ia2=ISO||E[a2+2]>=NE, ib2=ISO||E[b2+2]>=NE; if(!ia2 && !ib2) continue;
+    var A2=ia2?pt(E,a2,0):cutAt(E,a2,b2), B2=ib2?pt(E,b2,0):cutAt(E,a2,b2); L.push(A2[0],A2[1],A2[2],0,B2[0],B2[1],B2[2],0); }
+  function b64(T){ var u=new Uint8Array(T.buffer), s='', k; for(k=0;k<u.length;k+=0x8000) s+=String.fromCharCode.apply(null,u.subarray(k,k+0x8000)); return btoa(s); }
+  var x0=(PGW/2-K.HW)*vs+vox, y0=(PGH/2-K.HH)*vs+voy;
+  return {iso:!!ISO, nf:PO.length-1, pts:b64(new Float32Array(P)), off:b64(new Int32Array(PO)), free:b64(new Float32Array(L)), clip:[x0,y0,2*K.HW*vs,2*K.HH*vs], W:W, H:H};
+};
+/* row 529: the live view's draws since the last call (time, ms, faces painted, the view held still), for corfly FV3 */
+window.__corLog=function(){ var L=SCOUT.log||[]; SCOUT.log=[]; return L; };
 window.__corFilm=function(){ var id=FILMDB.mem.meta.last, m=id&&FILMDB.mem.meta[id]; if(!m) return null;
   var s=[]; for(var k=0;k<m.done;k++) s.push(FILMDB.mem.frames[m.id+'|'+k]||null);
   return {id:m.id, N:m.N, done:m.done, hold:m.hold, frames:JSON.parse(JSON.stringify(m.frames)), svgs:s, worker:!!FILM.w && !FILM.noWorker}; };
@@ -53903,6 +53939,10 @@ function corridorScene(){
   var cls={}; Object.keys(R.KIND).forEach(function(kn){
     cls[R.KIND[kn]]=(kn in SCOUTINK)?SCOUTINK[kn]:/water|river|chan|canal/i.test(kn)?3:1; });
   R.cls=new Uint8Array(R.n); for(var i=0;i<R.n;i++) R.cls[i]=cls[R.kinds[i]];
+  /* row 529: the faces' ink classes, their points' projection, a face's depth and the paint order; the paint budget
+     (the first 20 face paints' times) is per scene, so a new scene measures again */
+  var nfp=R.nf?R.foff[R.nf]:0; R.fcls=new Uint8Array(R.nf); for(i=0;i<R.nf;i++) R.fcls[i]=cls[R.fkinds[i]];
+  R.fout=new Float64Array(nfp*5); R.fdep=new Float64Array(R.nf); R.ford=new Uint32Array(R.nf); R.fms=[]; R.slow=false;
   SCOUT.builds++; SCOUT.scn=R; SCOUT.key=key;
   return R;
 }
@@ -53982,7 +54022,10 @@ function scoutDrawView(V,x0,y0,w,h,thin,sheet){
      its pad, HW and HH about the page centre), so what it shows lies on the drawing and never past it */
   if(sheet){ x0=(PGW/2-K.HW)*vs+vox; y0=(PGH/2-K.HH)*vs+voy; w=2*K.HW*vs; h=2*K.HH*vs; K.clip=[x0,y0,w,h]; }
   var P=[new Path2D(),new Path2D(),new Path2D(),new Path2D()], NE=K.near, ISO=K.ISO, X1, Y1, X2, Y2, lim=8*Math.max(W,H);
+  /* row 529: with faces, the edges drawn as lines are only those of no face; the faces draw their own */
+  var FACES=!thin && !!SCOUT.faceNow && S.nf>0, FREE=S.free;
   for(i=0;i<S.n;i++){
+    if(FACES && !FREE[i]) continue;
     var a=10*i, b=a+5, za=O[a+2], zb=O[b+2];
     if(ISO){ X1=O[a+3]; Y1=O[a+4]; X2=O[b+3]; Y2=O[b+4]; }
     else {
@@ -53999,9 +54042,96 @@ function scoutDrawView(V,x0,y0,w,h,thin,sheet){
   var INK=scoutInks(), LW=thin?[0.8,0.6,0.9,0.8]:[1.2,0.9,1.4,1.2];
   ctx.save(); ctx.beginPath(); ctx.rect(x0,y0,w,h); ctx.clip(); ctx.lineCap='round';
   [1,3,2,0].forEach(function(g){ ctx.strokeStyle=INK[g]; ctx.lineWidth=LW[g]; ctx.globalAlpha=g===1?0.7:1; ctx.stroke(P[g]); });
+  ctx.globalAlpha=1;
+  if(FACES) scoutDrawFaces(S,K,vs,vox,voy,x0,y0,w,h,INK,LW,sheet);
   ctx.restore(); ctx.globalAlpha=1;
   return K;
 }
+/* ROW 529: THE FACES, FAR TO NEAR. Each face's points projected (the same batch as the edges), its depth the mean of
+   its points' camera depths, the faces sorted far to near and each filled in the sheet's colour, then stroked along
+   its own edges in its class's ink: a painter's order, so a near face covers what is behind it, as the drawing's
+   hidden-line pass does. No back-face cull (a part's faces are not wound one way). A face wholly behind the eye or
+   off the view is skipped; one crossing the near plane is clipped to it. A face's edges take its class's ink at full
+   strength (the x-ray drew the ground at 70%, which a fill would show through). */
+function scoutSheetColour(sheet){
+  if(sheet && COR && COR.root){ var v=getComputedStyle(COR.root).getPropertyValue('--sheet'); if(v && v.trim()) return v.trim(); }
+  return '#fbf8f3';
+}
+function scoutDrawFaces(S,K,vs,vox,voy,x0,y0,w,h,INK,LW,sheet){
+  var FO=S.foff, FQ=S.fout, nf=S.nf, NE=K.near, ISO=K.ISO, f, j, s0, s1, n, sum, nin, zmn, zmx, mnx, mny, mxx, mxy, X, Y, o, z;
+  K.batch(S.fpts,FO[nf],FQ);
+  var x1=x0+w, y1=y0+h, IT=[], DP=[], PIE=[];
+  for(f=0;f<nf;f++){
+    s0=FO[f]; s1=FO[f+1]; n=s1-s0; sum=0; nin=0; zmn=1e300; zmx=-1e300; mnx=mny=1e300; mxx=mxy=-1e300;
+    for(j=s0;j<s1;j++){ o=5*j; z=FQ[o+2]; sum+=z; if(z<zmn) zmn=z; if(z>zmx) zmx=z;
+      if(ISO || z>=NE){ nin++; X=FQ[o+3]*vs+vox; Y=FQ[o+4]*vs+voy; if(X<mnx) mnx=X; if(X>mxx) mxx=X; if(Y<mny) mny=Y; if(Y>mxy) mxy=Y; } }
+    if(!nin) continue;
+    if(nin===n && (mxx<x0 || mnx>x1 || mxy<y0 || mny>y1)) continue;
+    /* a face reaching far deeper than its near end (a long wall beside the eye, a deck, a road) is cut into slabs of
+       depth, each sorted by its own mean: by the whole face's mean it went behind the buildings it stands in front of */
+    var split=ISO?(zmx-zmn>SCOUT_SLAB_ISO):(zmx>SCOUT_SLAB_RATIO*Math.max(zmn,NE) && zmx-zmn>1);
+    if(!split){ IT.push(f); DP.push(sum/n); continue; }
+    var poly=[]; for(j=s0;j<s1;j++){ o=5*j; poly.push([FQ[o],FQ[o+1],FQ[o+2],1]); }
+    var B=[], lo=ISO?zmn:Math.max(zmn,NE), k;
+    if(ISO){ var ns=Math.min(SCOUT_SLAB_MAX,Math.ceil((zmx-zmn)/SCOUT_SLAB_ISO)); for(k=0;k<=ns;k++) B.push(zmn+(zmx-zmn)*k/ns); }
+    else { B.push(lo); z=lo; while(z<zmx && B.length<=SCOUT_SLAB_MAX){ z*=SCOUT_SLAB_RATIO; B.push(Math.min(z,zmx)); } B[B.length-1]=zmx; }
+    for(k=0;k+1<B.length;k++){
+      var pc=scoutClipZ(scoutClipZ(poly,B[k],1),B[k+1],-1); if(pc.length<3) continue;
+      var pp=[], ee=[], sz=0;
+      for(j=0;j<pc.length;j++){ var q=K.scr([pc[j][0],pc[j][1],pc[j][2]]); pp.push(q[0],q[1]); ee.push(pc[j][3]); sz+=pc[j][2]; }
+      PIE.push({p:pp, e:ee, f:f}); IT.push(nf+PIE.length-1); DP.push(sz/pc.length);
+    }
+  }
+  var cnt=IT.length, O=new Uint32Array(cnt), q;
+  for(q=0;q<cnt;q++) O[q]=q;
+  O.sort(function(a,b){ return DP[b]-DP[a]; });
+  var SH=scoutSheetColour(sheet), SK=INK, cur=-1, lim=8*Math.max(W,H);
+  ctx.fillStyle=SH; ctx.lineJoin='round';
+  for(q=0;q<cnt;q++){
+    var it=IT[O[q]], pts, edg=null;
+    if(it>=nf){ var PC=PIE[it-nf]; f=PC.f; pts=PC.p; edg=PC.e; }
+    else {
+      f=it; s0=FO[f]; s1=FO[f+1]; pts=[]; var all=true;
+      for(j=s0;j<s1;j++) if(!ISO && FQ[5*j+2]<NE){ all=false; break; }
+      if(all) for(j=s0;j<s1;j++) pts.push(FQ[5*j+3],FQ[5*j+4]);
+      else {
+        /* clipped to the near plane in camera space, then onto the page */
+        n=s1-s0;
+        for(j=0;j<n;j++){
+          var a=5*(s0+j), b=5*(s0+(j+1)%n), za=FQ[a+2], zb=FQ[b+2];
+          if(za>=NE) pts.push(FQ[a+3],FQ[a+4]);
+          if((za>=NE)!==(zb>=NE)){ var t=(NE-za)/(zb-za), qq=K.scr([FQ[a]+(FQ[b]-FQ[a])*t, FQ[a+1]+(FQ[b+1]-FQ[a+1])*t, NE]); pts.push(qq[0],qq[1]); }
+        }
+        if(pts.length<6) continue;
+      }
+    }
+    var XY=[], bad=false;
+    for(j=0;j<pts.length;j+=2){ X=pts[j]*vs+vox; Y=pts[j+1]*vs+voy; if(!(Math.abs(X)<lim && Math.abs(Y)<lim)){ bad=true; break; } XY.push(X,Y); }
+    if(bad) continue;
+    ctx.beginPath(); ctx.moveTo(XY[0],XY[1]); for(j=2;j<XY.length;j+=2) ctx.lineTo(XY[j],XY[j+1]);
+    ctx.closePath(); ctx.fill();
+    var g=S.fcls[f]; if(g!==cur){ cur=g; ctx.strokeStyle=SK[g]; ctx.lineWidth=LW[g]; }
+    if(edg){ /* a slab strokes only the face's own edges, never its cuts */
+      var m=XY.length/2; ctx.beginPath();
+      for(j=0;j<m;j++) if(edg[j]){ var j2=(j+1)%m; ctx.moveTo(XY[2*j],XY[2*j+1]); ctx.lineTo(XY[2*j2],XY[2*j2+1]); }
+    }
+    ctx.stroke();
+  }
+  S.fdrawn=cnt;
+}
+/* a polygon in camera space [x, y, depth, edge-is-the-face's] kept on one side of a depth (dir 1: at or beyond it, -1:
+   at or before it); a point the cut makes carries the face's flag on the edge it starts only when that edge runs along
+   the face's own edge */
+function scoutClipZ(P,z0,dir){
+  var out=[], n=P.length, i;
+  for(i=0;i<n;i++){
+    var a=P[i], b=P[(i+1)%n], ia=dir*(a[2]-z0)>=0, ib=dir*(b[2]-z0)>=0;
+    if(ia) out.push(a);
+    if(ia!==ib){ var t=(z0-a[2])/(b[2]-a[2]), I=[a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, z0, ia?0:a[3]]; out.push(I); }
+  }
+  return out;
+}
+var SCOUT_SLAB_RATIO=1.6, SCOUT_SLAB_ISO=30, SCOUT_SLAB_MAX=24;
 function scoutDraw(){
   var t0=performance.now();
   /* row 222: Blend lays a frame over a 55% fade of the last (SCOUT.fade). Row 528: on Corridors' sheet the canvas is
@@ -54018,11 +54148,27 @@ function scoutDraw(){
   if(!CSH){ ctx.strokeStyle='#d9d2c6'; ctx.lineWidth=2; ctx.strokeRect(vox,voy,PGW*vs,PGH*vs); }
   /* row 222: while a film plays, the view is the frame's own knobs, unsnapped */
   SCOUT.V=FILM.playV||scoutValues();
+  /* ROW 529: THE BUDGET. The faces are painted unless this scene's first 20 face paints had a median over 50 ms; then
+     a frame whose view moved in the last 150 ms is edges only, and the view held still for 150 ms paints the faces */
+  var S=SCOUT.scn, vk=JSON.stringify(SCOUT.V), now=t0;
+  if(vk!==SCOUT.vkey){ SCOUT.vkey=vk; SCOUT.movedAt=now; }
+  var still=now-(SCOUT.movedAt||0)>=SCOUT_STILL_MS;
+  SCOUT.faceNow=S.nf>0 && (!S.slow || still);
   SCOUT.cams=scoutDrawView(SCOUT.V,0,0,W,H,false,CSH);
   if(scoutHas('camabs')) filmOverlay(SCOUT.cams);
   SCOUT.ms=performance.now()-t0;
+  if(SCOUT.faceNow && S.fms.length<SCOUT_BUDGET_N){
+    S.fms.push(SCOUT.ms);
+    if(S.fms.length===SCOUT_BUDGET_N){ var ms=S.fms.slice().sort(function(a,b){ return a-b; });
+      S.slow=(ms[(SCOUT_BUDGET_N>>1)-1]+ms[SCOUT_BUDGET_N>>1])/2>SCOUT_BUDGET_MS; if(S.slow && SCOUT.host==='cor') corToolsSync(); }
+  }
+  SCOUT.faced=SCOUT.faceNow;
+  var LG=SCOUT.log||(SCOUT.log=[]); LG.push({t:t0, ms:SCOUT.ms, faced:SCOUT.faced, still:still}); if(LG.length>400) LG.shift();
+  if(S.slow && !SCOUT.faceNow){ clearTimeout(SCOUT.faceT);
+    SCOUT.faceT=setTimeout(function(){ SCOUT.faceT=0; scoutKick(); },Math.max(0,SCOUT_STILL_MS-(now-SCOUT.movedAt))+5); }
   scoutReadout();
 }
+var SCOUT_BUDGET_N=20, SCOUT_BUDGET_MS=50, SCOUT_STILL_MS=150;
 /* ---- View variations: twelve views round this one ---- */
 function scoutVaryViews(){
   var C=SCOUT.C, out=[], i;
