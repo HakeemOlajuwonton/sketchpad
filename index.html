@@ -572,6 +572,25 @@ html.ui-corridors, html.ui-corridors body{margin:0; height:100%; overflow:hidden
 #cor .corfold{border-bottom:1px solid var(--line);}
 #cor button.corfoldh{width:100%; border:0; border-radius:0; text-align:left; padding:7px 0; color:var(--dim); font-weight:600;}
 #cor .corfoldb[hidden]{display:none;}
+/* row 528: Fly through, a strip in #corTools' place while it is open (the frame strip is hidden, never removed) */
+#corTools[hidden], #corFrameHelp[hidden], #corFlight[hidden], #corFlPlace[hidden], #corFlight [hidden]{display:none;}
+#corFlight{padding-top:8px; font-size:12px;}
+#corFlRow .corflline{display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-height:26px;}
+#corFlRow .corflline + .corflline{margin-top:4px;}
+#corFlKeys{flex:1; min-width:0;}
+#corFlRow button{padding:3px 10px; white-space:nowrap;}
+#corFlRow .corfllab{font-weight:700; margin-right:2px;}
+#corFlRow label{display:inline-flex; align-items:center; gap:4px; white-space:nowrap;}
+#corFlRow input[type=number]{width:4em; font:inherit; color:var(--text); background:var(--field); border:1px solid var(--line2); border-radius:var(--rc); padding:2px 4px;}
+#corFlRow input[type=checkbox]{accent-color:var(--acc); margin:0;}
+#corFlKeys{display:inline-flex; gap:4px; flex-wrap:wrap;}
+#corFlKeys .corflchip{display:inline-flex; align-items:center; border:1px solid var(--line2); border-radius:99px; padding:0 2px;}
+#corFlKeys .corflchip button{border:0; padding:1px 6px;}
+#corFlRow button.go{background:var(--acc); color:var(--onAcc); border-color:var(--acc);}
+#corFlPlace{display:flex; align-items:center; gap:10px; padding-top:6px; color:var(--text);}
+#corFlPlace button{padding:3px 10px; background:var(--acc); color:var(--onAcc); border-color:var(--acc);}
+#corFlHelp, #corFlStat{font-size:12px; color:var(--dim); padding-top:4px; min-height:16px;}
+#corFlStat:empty{display:none;}
 @media (max-width:820px){ #cor{grid-template-columns:52px 260px minmax(0,1fr);} #corBig{display:none;} }
 /* row 390: the panel in its own window. In the main window the rail and panel give way to a chip; the panel's own
    window is the rail and the panel and the big four, nothing else */
@@ -608,7 +627,7 @@ html.ui-corridors, html.ui-corridors body{margin:0; height:100%; overflow:hidden
 
 </div>
 <div class="pane-ctl">
-<h1>Plotter Sketchpad <span style="color:var(--dim);font-weight:400"><a href="https://hakeemolajuwonton.github.io/sketchpad/changelog.html" target="_blank" rel="noopener" title="What&rsquo;s new">v453</a> &mdash; Rocket assembly: at 3 Boosters the launch pad is 17 m square, so every booster stands on it</span> <a id="scoutlink" href="https://hakeemolajuwonton.github.io/sketchpad/scout/" target="_blank" rel="noopener" title="Corridor City in the browser: fly round it, then render the view here" style="font-weight:400;font-size:.85em;white-space:nowrap">Fly through Corridor City &#8599;</a></h1>
+<h1>Plotter Sketchpad <span style="color:var(--dim);font-weight:400"><a href="https://hakeemolajuwonton.github.io/sketchpad/changelog.html" target="_blank" rel="noopener" title="What&rsquo;s new">v454</a> &mdash; Corridors: Fly through films the drawing on the sheet, keyframes from the view you framed</span> <a id="scoutlink" href="https://hakeemolajuwonton.github.io/sketchpad/scout/" target="_blank" rel="noopener" title="Corridor City in the browser: fly round it, then render the view here" style="font-weight:400;font-size:.85em;white-space:nowrap">Fly through Corridor City &#8599;</a></h1>
 <p class="sub">Turn knobs. Reroll. When it looks like something, download the SVG.</p>
 
 <section class="fold" id="fold_pick"><h2>Pick engine<span class="cnt"></span></h2>
@@ -50703,15 +50722,18 @@ function corMount(){
         '<button type="button" id="corUndoView">Undo view</button>'+
         '<button type="button" id="corNearby">Nearby views</button>'+
         '<span class="corgap"></span><div id="corPens"></div></div>'+
-      '<div id="corFrameHelp"></div></div>';
+      '<div id="corFrameHelp"></div>'+
+      /* row 528: the Fly through strip, in #corTools' place while it is open */
+      '<div id="corFlight" hidden><div id="corFlRow"></div><div id="corFlPlace" hidden></div><div id="corFlHelp"></div><div id="corFlStat"></div></div></div>';
   document.body.appendChild(root);
   COR={root:root, eng:null, sec:'ess', q:'', rows:[], moved:[], float:false, x:80, y:100, look:'paper', undo:[]};
   /* row 478: the frame strip and the input on the sheet */
   corToolsWire(); corFrameWire();
+  corFlyWire();   /* row 528 */
   /* row 453: the top bar, the presets menu, Pop out, the search and the chip */
   corTipWire(root);
   var tipBy=function(id){ var b=document.getElementById(id); return (b && b.title)||''; };
-  [['corScene','Scene','scene'],['corSeed','New seed','seed'],['corVari','Variations','vari'],['corFly','Fly through',null,'scout'],
+  [['corScene','Scene','scene'],['corSeed','New seed','seed'],['corVari','Variations','vari'],['corFly','Fly through','fly'],
    ['corPre','Presets','pre'],['corExport','Export SVG','export'],['corPop','Pop out','pop'],['corSearch','Find a knob','search'],
    ['corBring','Bring it back','bring'],['corBack','Sketchpad','back']].forEach(function(T){
     corTip(document.getElementById(T[0]),T[1],(T[3]&&tipBy(T[3]))||corHelp(T[2]));
@@ -50725,7 +50747,8 @@ function corMount(){
   sc.addEventListener('change',function(){ var t=document.querySelector('#tabs .tab[data-m="'+sc.value+'"]'); if(t) t.click(); });
   document.getElementById('corSeed').addEventListener('click',function(){ corPress('reroll'); });
   document.getElementById('corVari').addEventListener('click',function(){ corPress('vari'); });
-  document.getElementById('corFly').addEventListener('click',function(){ if(corFraming() || CORF.pending) corFrameCancel(); corPress('scout'); });
+  /* row 528: Fly through opens its own strip on this sheet; it no longer presses the Sketchpad's #scout */
+  document.getElementById('corFly').addEventListener('click',function(){ corFlyShow(!corFlyIsOpen()); });
   document.getElementById('corExport').addEventListener('click',function(){ corPress('dl'); });
   var pm=document.getElementById('corPresets');
   document.getElementById('corPre').addEventListener('click',function(){ pm.hidden=!pm.hidden; });
@@ -50780,7 +50803,7 @@ function corMount(){
 }
 function corUnmount(){
   if(!COR) return;
-  if(corFraming() || CORF.pending) corFrameCancel();   /* row 478 */
+  if(corFraming() || CORF.pending) corFrameCancel();   /* row 478 (and row 528: a flight playing stops with it) */
   corPopIn(true);
   if(COR.ch){ try{ COR.ch.close(); }catch(e){} }
   if(COR.obs) COR.obs.disconnect();
@@ -50979,7 +51002,7 @@ function corFrameStart(){
 /* the settle timer: restarted by every move, wheel and key release; held off while a pointer is down or a key held */
 function corFrameArm(){
   clearTimeout(CORF.t); CORF.t=0;
-  if(!corFraming() || corDown() || SCOUT.vary) return;
+  if(!corFraming() || corDown() || SCOUT.vary || corFlyPlaying()) return;   /* row 528: a flight playing never settles */
   CORF.t=setTimeout(corFrameSettle,COR_SETTLE_MS);
 }
 /* §2.4: write the view and build it once. `force` settles now (Inspect, Space, a Nearby view taken) */
@@ -51076,7 +51099,8 @@ function corToolsSync(){
   else if(fr && SCOUT.vary) h='Twelve views round this one: click one to take it'+CORFTAIL;
   else if(kc){ var m=fr?SCOUT.mode:corFrameMode(); h=m?CORFHELP[m]+CORFTAIL:(street && !abs?CORFNOCAM:''); }
   var hl=document.getElementById('corFrameHelp'); if(hl) hl.textContent=h;
-  if(fr || CORF.pending){ var meta=document.getElementById('corMeta'); if(meta) meta.textContent='Framing — draws when you stop'; }
+  if(fr || CORF.pending){ var meta=document.getElementById('corMeta'); if(meta) meta.textContent=corFlyPlaying()?'Fly through — playing on the sheet':'Framing — draws when you stop'; }
+  corFlySync();   /* row 528 */
 }
 function corSetTool(t){
   corLS('corridors.tool',t);
@@ -51120,6 +51144,8 @@ function corFrameWire(){
   st.addEventListener('pointerout',function(e){ if(!e.relatedTarget || !st.contains(e.relatedTarget)) CORF.over=false; });
   st.addEventListener('pointerdown',function(e){
     if(e.target!==cv) return;
+    /* row 528: while a flight plays the sheet takes no input */
+    if(corFlyPlaying()){ e.stopPropagation(); if(e.preventDefault) e.preventDefault(); return; }
     if(corFraming()){
       /* a Nearby view taken: Scout picks it on this press, then it settles */
       if(SCOUT.vary){ setTimeout(function(){ corFrameSettle(true); },0); return; }
@@ -51134,6 +51160,7 @@ function corFrameWire(){
   st.addEventListener('pointerup',up,true); st.addEventListener('pointercancel',up,true);
   st.addEventListener('wheel',function(e){
     if(e.target!==cv) return;
+    if(corFlyPlaying()){ e.stopPropagation(); e.preventDefault(); return; }   /* row 528 */
     if(corFraming()){ corFrameArm(); return; }
     if(!corFrameOn()) return;
     if(corFrameStart()) corFrameArm();
@@ -51156,6 +51183,8 @@ function corFrameWire(){
       corToolsSync(); corAfterPaint(); return;
     }
     if(k.length!==1 || 'wasdqe'.indexOf(k)<0) return;
+    /* row 528: while a flight plays W A S D Q E move nothing (Scout's own handler is not reached) */
+    if(corFlyPlaying()){ if(!corTyping()){ e.preventDefault(); e.stopImmediatePropagation(); } return; }
     if(corFraming()){ if(!corTyping()){ CORF.keys[k]=1; clearTimeout(CORF.t); CORF.t=0; } return; }
     if(corTyping()) return;   /* typing into a field never walks the camera */
     if(!CORF.over || !corFrameOn()) return;
@@ -51195,6 +51224,178 @@ function corToolsWire(){
   });
   var ub=document.getElementById('corUndoView'); corTip(ub,'Undo view',corHelp('undoview')); ub.addEventListener('click',corUndo);
   var nv=document.getElementById('corNearby'); corTip(nv,'Nearby views',corHelp('nearby')); nv.addEventListener('click',corNearby);
+}
+/* ROW 528: FLY THROUGH IS A FILM OF THE DRAWING ON THE SHEET (docs/specs/2026-12-01-corridors-fly-through_v2.md §Row NEW).
+   Albert, 2026-11-28: "A fly through corridor city makes no sense because it opens a completely different fucking
+   drawing." #corFly no longer presses the Sketchpad's #scout: it opens #corFlight in #corTools' place (that strip is
+   hidden, never removed), and everything runs on row 222's film code -- filmPath, filmSample, filmPlay, the render
+   worker, Resume, IndexedDB, Save film, Save frame, Hold detail, FILMOFF -- called, not copied. A KEYFRAME IS THE
+   SHEET'S CAMERA, read from STATE (the view framed with Frame / Orbit / Walk, which v446 made the camera Scout starts
+   from), never Scout's C. A film is perspective (filmAddKey refuses Isometric), so at Isometric or Camera placed 0 the
+   strip offers Place the camera here: exactly what the frame strip's Orbit writes on its first frame at Street (F4).
+   PLAY draws each frame through Scout with SCOUT.host='cor' on the sheet's own canvas, at the page transform, clipped
+   to the drawable area the drawing is clipped to; Play and Stop write nothing, and Stop shows the drawing again.
+   No word "Scout" in Corridors: Scout's messages read "Fly through:" when Corridors holds it. */
+var CORFL={wired:false, resume:false, wait:false, h:-1};
+/* read only, for corcheck and corfly: the strip and its keys; the page's build and paint generation; the film frames
+   kept in memory (FILMDB without IndexedDB, as under jsdom) */
+window.__corFlight=function(){ var P=filmPath(); return {open:corFlyIsOpen(), placed:corFlyPlaced(), playing:corFlyPlaying(), at:FILM.at,
+  keys:JSON.parse(JSON.stringify(P.keys)), secs:P.secs, fps:P.fps, run:!!FILM.run, hold:!!FILM.hold, scoutOn:!!SCOUT.on, host:SCOUT.host}; };
+window.__corPaint=function(){ return {gen:BUILDGEN, built:BUILT?BUILT.gen:-1, painted:!!(PAINTED && PAINTED.b===BUILT), draft:!!(BUILT && BUILT.draft),
+  W:W, H:H, pgw:PGW, pgh:PGH, s:VIEW.s, ox:VIEW.ox, oy:VIEW.oy, scout:!!SCOUT.on}; };
+window.__corFilm=function(){ var id=FILMDB.mem.meta.last, m=id&&FILMDB.mem.meta[id]; if(!m) return null;
+  var s=[]; for(var k=0;k<m.done;k++) s.push(FILMDB.mem.frames[m.id+'|'+k]||null);
+  return {id:m.id, N:m.N, done:m.done, hold:m.hold, frames:JSON.parse(JSON.stringify(m.frames)), svgs:s, worker:!!FILM.w && !FILM.noWorker}; };
+function corFlyIsOpen(){ var f=COR&&document.getElementById('corFlight'); return !!(f && !f.hidden); }
+/* a film is filmed from a placed camera: View Street with Camera placed on */
+function corFlyPlaced(){ var E=STATE.eng[mode]||{}; return KCORR.indexOf(mode)>=0 && scoutHas('camabs') && Math.round(+E.proj||0)!==1 && Math.round(+E.camabs||0)===1; }
+function corFlyPlaying(){ return !!FILM.play && SCOUT.host==='cor'; }
+/* the key: the camera the engine holds now. A frame gesture still moving is settled first, so the key is what the sheet
+   will draw */
+function corFlyKeyNow(){ var E=STATE.eng[mode]; return {eye:[+E.eyex,+E.eyey,+E.camz], hdg:+E.hdg, pitch:+E.pitch, fov:+E.fov}; }
+function corFlyAddKey(){
+  if(!corFlyIsOpen() || corFlyPlaying()) return;
+  if(!corFlyPlaced()){ msg('Fly through: place the camera first'); return; }
+  if(CORF.pending) corFrameCancel(); else if(corFraming()) corFrameSettle(true);
+  var P=filmPath(); P.keys.push(corFlyKeyNow()); corFlySync();
+  msg('Fly through: keyframe '+P.keys.length+' added');
+}
+function corFlyDelKey(i){ var P=filmPath(); if(!P.keys[i] || corFlyPlaying()) return; P.keys.splice(i,1); corFlySync(); }
+/* a chip: the sheet's camera to that key, through kSet, and one build (Undo view puts it back) */
+function corFlyJump(i){
+  var k=filmPath().keys[i]; if(!k || corFlyPlaying()) return;
+  if(corFraming() || CORF.pending) corFrameCancel();
+  corUndoPush(corCamVals());
+  corCamWrite({proj:0, camabs:1, eyex:k.eye[0], eyey:k.eye[1], camz:k.eye[2], hdg:k.hdg, pitch:k.pitch, fov:k.fov});
+  mount();
+}
+/* Place the camera here: F4's Orbit on its first frame at Street, written at once -- Scout's start view at Projection 0
+   (the perspective camera the knobs hold), turned into an orbit, its knob values through kSet, then one build */
+function corFlyPlace(){
+  if(!COR || KCORR.indexOf(mode)<0 || !scoutHas('camabs') || corFlyPlaying()) return;
+  if(corFraming() || CORF.pending) corFrameCancel();
+  if(!SCOUT.scn || SCOUT.key!==scoutKey()){ msg('Fly through: building the scene…'); setTimeout(corFlyPlaceGo,30); return; }
+  corFlyPlaceGo();
+}
+function corFlyPlaceGo(){
+  if(SCOUT.on) return;
+  var S=corridorScene(); if(!S){ msg('Fly through: no scene from this engine'); return; }
+  scoutStart(); SCOUT.mode='fly'; scoutSetMode('orbit');
+  var V=scoutValues(); corUndoPush(corCamVals()); corCamWrite(V);
+  msg('Fly through: the camera is placed where the view stood'); mount();
+}
+/* Play: Scout on for Corridors (its bar stays hidden), in Fly, and row 222's Play; it ends in corFlyPlayEnd */
+function corFlyPlay(){
+  if(corFlyPlaying()){ filmPlayStop(); return; }
+  if(CORFL.wait || !corFlyIsOpen() || !corFlyPlaced()) return;
+  if(filmPath().keys.length<2){ msg('Fly through: a film needs two keyframes or more'); return; }
+  if(corFraming() || CORF.pending) corFrameCancel();
+  if(SCOUT.on || SCOUT.pending) return;
+  SCOUT.host='cor';
+  if(!scoutEnter()){ SCOUT.host=null; corFlySync(); return; }
+  CORFL.wait=true; corFlySync();
+  (function go(){ setTimeout(function(){
+    if(SCOUT.pending) return go();
+    CORFL.wait=false;
+    if(!SCOUT.on || !COR || !corFlyIsOpen()){ if(SCOUT.on && SCOUT.host==='cor') scoutLeave(); SCOUT.host=null; corFlySync(); return; }
+    SCOUT.mode='fly'; FILM.onStop=corFlyPlayEnd; filmPlay(); corToolsSync();
+  },SCOUT.on?0:40); })();
+}
+/* the flight stopped (its end, Stop, Esc, Done, a new scene): Scout let go, the sheet's own drawing shown again */
+function corFlyPlayEnd(){
+  if(SCOUT.on && SCOUT.host==='cor') scoutLeave();
+  if(!SCOUT.on && SCOUT.host==='cor') SCOUT.host=null;
+  corToolsSync(); corAfterPaint();
+}
+function corFlyStopPlay(){ if(corFlyPlaying()) filmPlayStop(); }
+function corFlyResumeCheck(){ filmLast(function(m){ var r=!!(m && m.mode===mode && m.done>0 && m.done<m.N); if(r!==CORFL.resume){ CORFL.resume=r; corFlySync(); } }); }
+function corFlyShow(on){
+  if(!COR || CORREMOTE) return;
+  corFlyStopPlay();
+  if(corFraming() || CORF.pending) corFrameCancel();
+  var f=document.getElementById('corFlight'), t=document.getElementById('corTools'), h=document.getElementById('corFrameHelp');
+  f.hidden=!on; t.hidden=!!on; h.hidden=!!on; CORFL.h=-1; schedPaint();
+  var b=document.getElementById('corFly'); if(b) b.classList.toggle('on',!!on);
+  corToolsSync();
+  if(on) corFlyResumeCheck();
+}
+var CORFLHELP='Frame each key on the sheet (Orbit, Walk, drag, W A S D), then Add keyframe. Play previews the flight on this sheet; Render film draws every frame as this drawing.';
+/* the strip's controls, built once per mount; corFlySync sets their state and the key chips */
+function corFlyWire(){
+  var row=document.getElementById('corFlRow'); if(!row) return;
+  /* Orbit / Walk as the frame strip has them (that strip is hidden while this one shows), for framing each key */
+  /* two lines of fixed height -- the keys and framing, then the film -- so a keyframe added never re-flows the strip
+     and moves the sheet under the view being framed */
+  row.innerHTML='<div class="corflline"><span class="corfllab">Fly through</span>'+
+    '<div class="corseg" id="corFlWalk"><button type="button" data-corflwalk="0">Orbit</button><button type="button" data-corflwalk="1">Walk</button></div>'+
+    '<button type="button" id="corFlKey" class="go">Add keyframe (K)</button><span id="corFlKeys"></span>'+
+    '<button type="button" id="corFlDone">Done</button></div><div class="corflline">'+
+    '<button type="button" id="corFlPlay">▶ Play</button>'+
+    '<label>Length <input type="number" id="corFlSecs" min="1" max="600" step="1"> s</label>'+
+    '<label>Rate <select id="corFlFps" class="cormenu"><option value="12">12 fps</option><option value="24">24 fps</option></select></label>'+
+    '<label><input type="checkbox" id="corFlHold"> Hold detail</label>'+
+    '<button type="button" id="corFlRender"></button><button type="button" id="corFlStop">Stop rendering</button>'+
+    '<button type="button" id="corFlResume">Resume</button>'+
+    '<button type="button" id="corFlSave">Save film</button><button type="button" id="corFlFrame">Save frame</button></div>';
+  var pl=document.getElementById('corFlPlace');
+  pl.innerHTML='<span>A flight is filmed from a placed camera in Street view.</span><button type="button" id="corFlPlaceBtn">Place the camera here</button>';
+  document.getElementById('corFlHelp').textContent=CORFLHELP;
+  function on(id,ev,f,tip){ var e=document.getElementById(id); if(!e) return; e.addEventListener(ev,f); if(tip) corTip(e,tip[0],corHelp(tip[1])); }
+  on('corFlKey','click',corFlyAddKey,['Add keyframe','flkey']);
+  on('corFlPlay','click',corFlyPlay,['Play','flplay']);
+  on('corFlSecs','change',function(e){ var v=+e.target.value; if(isFinite(v)) filmPath().secs=Math.max(1,Math.min(600,Math.round(v))); corFlySync(); },['Length','flsecs']);
+  on('corFlFps','change',function(e){ filmPath().fps=+e.target.value===24?24:12; corFlySync(); },['Rate','flfps']);
+  on('corFlHold','change',function(e){ FILM.hold=e.target.checked; },['Hold detail','flhold']);
+  on('corFlRender','click',function(){ corFlyStopPlay(); filmStart(); },['Render film','flrender']);
+  on('corFlStop','click',filmStop,['Stop rendering','flstop']);
+  on('corFlResume','click',function(){ corFlyStopPlay(); filmResume(); },['Resume','flresume']);
+  on('corFlSave','click',filmSave,['Save film','flsave']);
+  on('corFlFrame','click',filmSaveFrame,['Save frame','flframe']);
+  on('corFlDone','click',function(){ corFlyShow(false); },['Done','fldone']);
+  on('corFlPlaceBtn','click',corFlyPlace,['Place the camera here','flplace']);
+  [].forEach.call(row.querySelectorAll('[data-corflwalk]'),function(b){
+    var w=b.getAttribute('data-corflwalk')==='1'; corTip(b,w?'Walk':'Orbit',corHelp(w?'walk':'orbit'));
+    b.addEventListener('click',function(){ if(!b.disabled) corSetWalk(w); }); });
+  if(CORFL.wired) return; CORFL.wired=true;
+  /* K adds a keyframe, Esc is Done; Esc during Play or a frame gesture is row 478's handler's, which runs first */
+  document.addEventListener('keydown',function(e){
+    if(UIMODE!=='corridors' || !corFlyIsOpen() || corTyping() || e.ctrlKey || e.metaKey || e.altKey) return;
+    var k=(e.key||'').toLowerCase();
+    if(k==='k'){ e.preventDefault(); e.stopImmediatePropagation(); corFlyAddKey(); }
+    else if(k==='escape' && !corFraming() && !CORF.pending){ e.preventDefault(); corFlyShow(false); }
+  },true);
+}
+function corFlySync(){
+  if(!corFlyIsOpen()) return;
+  var P=filmPath(), N=filmN(P), run=!!FILM.run, two=P.keys.length>=2, ok=corFlyPlaced(), play=corFlyPlaying(), busy=play||CORFL.wait;
+  var ks=document.getElementById('corFlKeys'), act=document.activeElement;
+  ks.innerHTML='';
+  P.keys.forEach(function(k,i){
+    var c=document.createElement('span'); c.className='corflchip';
+    var a=document.createElement('button'); a.type='button'; a.textContent=String(i+1); a.setAttribute('data-flk',String(i)); a.disabled=busy||!ok;
+    corTip(a,'Keyframe '+(i+1),corHelp('flchip'));
+    a.addEventListener('click',function(){ corFlyJump(i); });
+    var x=document.createElement('button'); x.type='button'; x.textContent='×'; x.setAttribute('data-fldel',String(i)); x.disabled=busy;
+    corTip(x,'Delete keyframe '+(i+1),corHelp('fldel'));
+    x.addEventListener('click',function(){ corFlyDelKey(i); });
+    c.appendChild(a); c.appendChild(x); ks.appendChild(c);
+  });
+  var g=function(id){ return document.getElementById(id); };
+  g('corFlKey').disabled=!ok||busy;
+  var walk=corWalk(); [].forEach.call(g('corFlWalk').children,function(b){ b.disabled=!ok||busy; b.className=((b.getAttribute('data-corflwalk')==='1')===walk)?'on':''; });
+  g('corFlPlay').disabled=!ok||!two||run||CORFL.wait; g('corFlPlay').textContent=play?'■ Stop':'▶ Play'; g('corFlPlay').classList.toggle('on',play);
+  if(act!==g('corFlSecs')) g('corFlSecs').value=P.secs; g('corFlSecs').disabled=!ok||run||busy;
+  g('corFlFps').value=String(P.fps); g('corFlFps').disabled=!ok||run||busy;
+  g('corFlHold').checked=!!FILM.hold; g('corFlHold').disabled=!ok||run||busy;
+  g('corFlRender').textContent='Render film ('+N+' frames)'; g('corFlRender').disabled=!ok||!two||run||busy;
+  g('corFlStop').hidden=!run;
+  g('corFlResume').hidden=!CORFL.resume||run; g('corFlResume').disabled=busy;
+  g('corFlSave').disabled=run||busy; g('corFlFrame').disabled=busy;
+  g('corFlPlace').hidden=ok;
+  var st=g('corFlStat'); if(st) st.textContent=FILM.statText||'';
+  /* the strip's height moved (the placed-camera line, a status, keys wrapping): the sheet is re-sized now, not at
+     the next draw, so a flight's first frame lands on the drawing as it is shown */
+  var fh=document.getElementById('corFlight').offsetHeight; if(fh!==CORFL.h){ CORFL.h=fh; schedPaint(); }
 }
 /* ==== CORRIDORS UI END ==== */
 /* MOTIF 5 SNAPS, BY HAND ONLY (v260). Choosing the monstera at a {p,q} it
@@ -51431,6 +51632,22 @@ var HELP={
 'cor.undoview':'Put back the camera you had before the last move, saved view or Nearby view. It remembers the last twenty.',
 'cor.nearby':'Twelve views round this one, drawn as wireframes on the sheet. Click one to take it, or Esc to keep the view you had.',
 'cor.camadv':'Every other camera setting: the numbers behind the view, which follow you as you frame it on the sheet.',
+/* row 528: the Fly through strip */
+'cor.fly':'Fly through: film a flight over this drawing. Frame each keyframe on the sheet, play it here, then render every frame as this drawing.',
+'cor.flkey':'Keep the camera this sheet is drawn from as the next keyframe of the flight. K does the same.',
+'cor.flchip':'Go to this keyframe: the sheet’s camera moves there and the drawing builds. Undo view puts the camera back.',
+'cor.fldel':'Delete this keyframe from the flight. The drawing and the camera stay as they are.',
+'cor.flplay':'Play the flight on this sheet, through every keyframe in order. Stop, or Esc, shows the drawing again; nothing is written.',
+'cor.flsecs':'How long the film runs, in seconds. With the rate it sets how many frames Render film draws.',
+'cor.flfps':'Frames a second in the film: 12 for a lighter render, 24 for smoother motion.',
+'cor.flhold':'Each part keeps the detail of the frame that comes nearest it, so the city does not change from frame to frame.',
+'cor.flrender':'Draw every frame of the flight as this drawing, one after another, and keep them in this browser. It can take a while.',
+'cor.flstop':'Stop rendering after the frame being drawn. Resume carries on from there, even after a reload.',
+'cor.flresume':'Carry on rendering the film that was stopped, from the first frame it has not drawn yet.',
+'cor.flsave':'Save the rendered film as a video file, every frame at the film’s rate.',
+'cor.flframe':'Save one frame of the rendered film as an SVG to plot: the frame the flight was last shown at.',
+'cor.fldone':'Close the Fly through strip and go back to framing the drawing. The keyframes are kept. Esc does the same.',
+'cor.flplace':'Switch to Street view with the camera placed where this view stands, the same camera an Orbit on the sheet would give you.',
 'cor.sec.other':'This scene’s own settings that belong to none of the sections above.',
 'real.contour':'Contour interval of the ground, in metres. Every fifth contour is drawn as two strokes 0.3 mm apart, so it reads heavier with one pen.',
 'real.isoaz':'Which way the camera faces, in degrees from north (positive turns it left). The tilt runs along this heading: the near edge of the map stays a plan, the far edge stands up.',
@@ -53754,13 +53971,16 @@ function scoutInks(){
   var cs=getComputedStyle(document.documentElement);
   return ['#1a1a1a','#9a948a','#c0392b','#2f74c0'];
 }
-function scoutDrawView(V,x0,y0,w,h,thin){
+function scoutDrawView(V,x0,y0,w,h,thin,sheet){
   var S=SCOUT.scn, K=scoutCamera(V), n=S.n*2, O=S.out, i;
   K.batch(S.segs,n,O);
   /* page units to this rectangle, the way paint() maps them (VIEW in the big view) */
   var vs, vox, voy;
   if(thin){ var sc=Math.min(w/PGW,h/PGH); vs=sc; vox=x0+(w-PGW*sc)/2; voy=y0+(h-PGH*sc)/2; }
   else { vs=VIEW.s*W; vox=VIEW.ox*W; voy=VIEW.oy*H; }
+  /* row 528: on Corridors' sheet the view is clipped where the drawing is, the camera's drawable area (the page less
+     its pad, HW and HH about the page centre), so what it shows lies on the drawing and never past it */
+  if(sheet){ x0=(PGW/2-K.HW)*vs+vox; y0=(PGH/2-K.HH)*vs+voy; w=2*K.HW*vs; h=2*K.HH*vs; K.clip=[x0,y0,w,h]; }
   var P=[new Path2D(),new Path2D(),new Path2D(),new Path2D()], NE=K.near, ISO=K.ISO, X1, Y1, X2, Y2, lim=8*Math.max(W,H);
   for(i=0;i<S.n;i++){
     var a=10*i, b=a+5, za=O[a+2], zb=O[b+2];
@@ -53784,17 +54004,21 @@ function scoutDrawView(V,x0,y0,w,h,thin){
 }
 function scoutDraw(){
   var t0=performance.now();
-  /* row 222: Blend lays a frame over a 55% fade of the last (SCOUT.fade) */
-  ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=SCOUT.fade||1; ctx.fillStyle='#fbf8f3'; ctx.fillRect(0,0,W,H); ctx.globalAlpha=1;
+  /* row 222: Blend lays a frame over a 55% fade of the last (SCOUT.fade). Row 528: on Corridors' sheet the canvas is
+     cleared to the sheet behind it, as paint() leaves it under the drawing, and no page outline is drawn */
+  var CSH=SCOUT.host==='cor';
+  ctx.setTransform(1,0,0,1,0,0);
+  if(CSH) ctx.clearRect(0,0,W,H);
+  else { ctx.globalAlpha=SCOUT.fade||1; ctx.fillStyle='#fbf8f3'; ctx.fillRect(0,0,W,H); ctx.globalAlpha=1; }
   if(SCOUT.key!==scoutKey()) corridorScene();
   if(!SCOUT.scn){ return; }
   if(SCOUT.vary){ scoutDrawVary(); SCOUT.ms=performance.now()-t0; scoutReadout(); return; }
   /* the page, as the build fits it */
   var vs=VIEW.s*W, vox=VIEW.ox*W, voy=VIEW.oy*H;
-  ctx.strokeStyle='#d9d2c6'; ctx.lineWidth=2; ctx.strokeRect(vox,voy,PGW*vs,PGH*vs);
+  if(!CSH){ ctx.strokeStyle='#d9d2c6'; ctx.lineWidth=2; ctx.strokeRect(vox,voy,PGW*vs,PGH*vs); }
   /* row 222: while a film plays, the view is the frame's own knobs, unsnapped */
   SCOUT.V=FILM.playV||scoutValues();
-  SCOUT.cams=scoutDrawView(SCOUT.V,0,0,W,H,false);
+  SCOUT.cams=scoutDrawView(SCOUT.V,0,0,W,H,false,CSH);
   if(scoutHas('camabs')) filmOverlay(SCOUT.cams);
   SCOUT.ms=performance.now()-t0;
   scoutReadout();
@@ -53859,16 +54083,17 @@ function scoutReadout(){
 function scoutEnter(){
   if(KCORR.indexOf(mode)<0) return false;
   /* a big city takes seconds: say so, let the page paint it, then build */
-  if(!SCOUT.scn || SCOUT.key!==scoutKey()){ msg('Scout: building the scene\u2026'); SCOUT.pending=true;
+  /* row 528: in Corridors the messages name Fly through; "Scout" is the Sketchpad's and the public page's name */
+  if(!SCOUT.scn || SCOUT.key!==scoutKey()){ msg((SCOUT.host==='cor'?'Fly through: ':'Scout: ')+'building the scene\u2026'); SCOUT.pending=true;
     setTimeout(function(){ SCOUT.pending=false; scoutGo(); },30); return true; }
   return scoutGo();
 }
 function scoutGo(){
   SCOUT.on=true; SCOUT.eng=mode;
   var S=corridorScene();
-  if(!S){ SCOUT.on=false; msg('Scout: no scene from this engine'); return false; }
+  if(!S){ SCOUT.on=false; msg((SCOUT.host==='cor'?'Fly through: ':'Scout: ')+'no scene from this engine'); return false; }
   scoutStart(); SCOUT.vary=null; scoutBar(); scoutKick();
-  msg('Scout: '+S.n.toLocaleString()+' edges from '+S.conts+' containers and '+S.parts+' parts in '+Math.round(S.ms)+' ms');
+  msg((SCOUT.host==='cor'?'Fly through: ':'Scout: ')+S.n.toLocaleString()+' edges from '+S.conts+' containers and '+S.parts+' parts in '+Math.round(S.ms)+' ms');
   return true;
 }
 function scoutLeave(){
@@ -54000,6 +54225,9 @@ function filmSample(P,t){
   var H=[K[0].hdg];
   for(i=1;i<n;i++) H.push(H[i-1]+((((K[i].hdg-H[i-1])%360)+540)%360-180));
   var u=Math.max(0,Math.min(1,t))*(n-1), b=Math.min(n-2,Math.floor(u)), f=u-b, a=Math.max(0,b-1), c=b+1, d=Math.min(n-1,b+2);
+  /* row 528: on a key the sample IS the key (the spline at f = 1 lands an ulp off it, camz 1.6000000000000003, and the
+     last frame then is not the drawing at that key) */
+  if(f===0 || f===1){ var Kk=K[f===1?c:b]; return {eye:Kk.eye.slice(), hdg:Kk.hdg, pitch:Kk.pitch, fov:Kk.fov}; }
   function v(g){ return filmCR(g(a),g(b),g(c),g(d),f); }
   return {eye:[0,1,2].map(function(m){ return v(function(j){ return K[j].eye[m]; }); }),
           hdg:v(function(j){ return H[j]; }), pitch:v(function(j){ return K[j].pitch; }), fov:v(function(j){ return K[j].fov; })};
@@ -54019,7 +54247,8 @@ function filmKeyNow(){
   return {eye:e.map(filmR2), hdg:filmR2(((C.hdg%360)+360)%360), pitch:filmR2(C.pitch), fov:filmR2(C.fov)};
 }
 function filmAddKey(){
-  if(!SCOUT.on || !scoutHas('camabs')) return;
+  /* row 528: in Corridors a key is the sheet's camera from STATE (corFlyAddKey), never Scout's C */
+  if(!SCOUT.on || !scoutHas('camabs') || SCOUT.host==='cor') return;
   if(SCOUT.mode==='iso'){ msg('a keyframe is a perspective view: switch to Orbit or Fly first'); return; }
   var P=filmPath(); P.keys.push(filmKeyNow()); filmBar(); scoutKick();
   msg('keyframe '+P.keys.length+' added');
@@ -54042,7 +54271,8 @@ function filmOverlay(K){
   var vs=VIEW.s*W, vox=VIEW.ox*W, voy=VIEW.oy*H, lim=8*Math.max(W,H), M=Math.max(48,P.keys.length*32), i, pen=false;
   function at(e){ var c=K.cam(e); if(!K.ISO && !(c[2]>K.near)) return null; var q=K.scr(c), x=q[0]*vs+vox, y=q[1]*vs+voy;
     return (Math.abs(x)>lim||Math.abs(y)>lim)?null:[x,y]; }
-  ctx.save(); ctx.strokeStyle='#c96f3a'; ctx.lineWidth=2; ctx.setLineDash([8,6]); ctx.beginPath();
+  ctx.save(); if(K.clip){ ctx.beginPath(); ctx.rect(K.clip[0],K.clip[1],K.clip[2],K.clip[3]); ctx.clip(); }   /* row 528 */
+  ctx.strokeStyle='#c96f3a'; ctx.lineWidth=2; ctx.setLineDash([8,6]); ctx.beginPath();
   for(i=0;i<=M;i++){ var q=at(filmSample(P,i/M).eye); if(!q){ pen=false; continue; } if(pen) ctx.lineTo(q[0],q[1]); else ctx.moveTo(q[0],q[1]); pen=true; }
   ctx.stroke(); ctx.setLineDash([]);
   ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
@@ -54077,6 +54307,8 @@ function filmPlayStop(){
   if(!FILM.play) return;
   if(FILM.play.raf) cancelAnimationFrame(FILM.play.raf);
   FILM.play=null; FILM.playV=null; filmBar(); scoutKick();
+  /* row 528: whoever started the flight is told it stopped (Corridors shows its drawing again) */
+  if(FILM.onStop){ var f=FILM.onStop; FILM.onStop=null; f(); }
 }
 /* scrub: the view at frame k */
 function filmScrub(k){
@@ -54232,6 +54464,7 @@ function filmStat(m,tail){
   }
   FILM.statText=txt;
   var a=document.getElementById('stat'); if(a) a.textContent=txt;
+  var c=document.getElementById('corFlStat'); if(c) c.textContent=txt;   /* row 528 */
   var b=document.getElementById('filmStat'); if(b) b.textContent=txt;
 }
 /* ---- Save film, Save frame ---- */
@@ -54320,6 +54553,7 @@ function filmReadPaths(o){
 function presetSnapshot(){ var o=snapshot(), P=filmPathsOut(); if(P) o.path=P; return o; }
 /* ---- the film row of the Scout bar ---- */
 function filmBar(){
+  if(corFlyIsOpen()){ corFlySync(); corFlyResumeCheck(); }   /* row 528: the Corridors strip reads the same film */
   var b=document.getElementById('filmRow'); if(!b) return;
   var P=filmPath(), N=filmN(P), run=!!FILM.run, two=P.keys.length>=2;
   b.innerHTML=
@@ -54358,7 +54592,7 @@ function filmBar(){
   });
 }
 document.addEventListener('keydown',function(e){
-  if(!SCOUT.on) return;
+  if(!SCOUT.on || SCOUT.host==='cor') return;   /* row 528: Corridors' K is corFlyAddKey's */
   var t=e.target, tag=t&&t.tagName; if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT') return;
   if((e.key||'').toLowerCase()==='k' && !e.ctrlKey && !e.metaKey && !e.altKey){ e.preventDefault(); filmAddKey(); }
 });
