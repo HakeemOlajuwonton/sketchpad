@@ -633,7 +633,7 @@ html.ui-corridors, html.ui-corridors body{margin:0; height:100%; overflow:hidden
 
 </div>
 <div class="pane-ctl">
-<h1>Plotter Sketchpad <span style="color:var(--dim);font-weight:400"><a href="https://hakeemolajuwonton.github.io/sketchpad/changelog.html" target="_blank" rel="noopener" title="What&rsquo;s new">v456</a> &mdash; one way into the corridor engines: Open in Corridors, no Classic, no Scout link</span></h1>
+<h1>Plotter Sketchpad <span style="color:var(--dim);font-weight:400"><a href="https://hakeemolajuwonton.github.io/sketchpad/changelog.html" target="_blank" rel="noopener" title="What&rsquo;s new">v457</a> &mdash; a stroke keeps its ink through Warp, Mask, Ghost, Push and Drip</span></h1>
 <p class="sub">Turn knobs. Reroll. When it looks like something, download the SVG.</p>
 
 <section class="fold" id="fold_pick"><h2>Pick engine<span class="cnt"></span></h2>
@@ -12399,7 +12399,7 @@ function maskPaths(paths,g){
             if(maskKeep(a[0]+(b[0]-a[0])*mid, a[1]+(b[1]-a[1])*mid, g)===prevKeep) lo=mid; else hi=mid;
           }
           var cxp=[a[0]+(b[0]-a[0])*hi, a[1]+(b[1]-a[1])*hi];
-          if(prevKeep){ run.push(cxp); if(run.length>1) out.push(run); run=[]; }
+          if(prevKeep){ run.push(cxp); if(run.length>1){ if(pl.w!==undefined) run.w=pl.w; if(pl.col!==undefined) run.col=pl.col; if(pl.bod!==undefined) run.bod=pl.bod; out.push(run); } run=[]; }
           else { run=[cxp]; }
           prevKeep=kp;
         }
@@ -12408,7 +12408,7 @@ function maskPaths(paths,g){
       if(prevKeep) run.push(b);
       keepPrev=prevKeep;
     }
-    if(run.length>1) out.push(run);
+    if(run.length>1){ if(pl.w!==undefined) run.w=pl.w; if(pl.col!==undefined) run.col=pl.col; if(pl.bod!==undefined) run.bod=pl.bod; out.push(run); }
   }
   return out;
 }
@@ -12819,6 +12819,10 @@ function maskContourPaths(g){
    amplitude, which at 12 mm is three times a 4 mm halo. Same rule as the CLI
    chain in mask-composite-workflow_v1.md.
 ========================================================================== */
+/* A STROKE'S INK RIDES ALONG: w, col (true colour) and bod (row 445) are copied by every stage that
+   rebuilds a path before the pen map -- warpPaths, maskPaths, ghostPaths, wordPushPaths, pushPaths,
+   dripPaths. Until then Warp or Mask at True colour came out as one black pen on every engine.
+   Written out at each site, not a helper: the harnesses lift these functions one by one. */
 function warpPaths(paths,g){
   var amp=(g.warpa/10)/PAGEMM;               /* mm -> unit */
   if(!(g.warpa||0)) return paths;
@@ -12842,7 +12846,7 @@ function warpPaths(paths,g){
         q.push([x+dx,y+dy]);
       }
     }
-    if(q.length>1) out.push(q);
+    if(q.length>1){ if(pl.w!==undefined) q.w=pl.w; if(pl.col!==undefined) q.col=pl.col; if(pl.bod!==undefined) q.bod=pl.bod; out.push(q); }
   }
   return out;
 }
@@ -13258,7 +13262,7 @@ function ghostPaths(paths,g,gi,gn){
       }
       Q[j]=[x+gx*k*w, y+gy*k*w];
     }
-    if(P.w!==undefined) Q.w=P.w;
+    if(P.w!==undefined) Q.w=P.w; if(P.col!==undefined) Q.col=P.col; if(P.bod!==undefined) Q.bod=P.bod;
     if(P.isThread) Q.isThread=P.isThread;
     out[i]=Q;
   }
@@ -13450,7 +13454,7 @@ function wordPushPaths(paths,g){
       if(mv<0) mv=0;
       Q[j]=[x+(gx/gl)*mv/G, y+(gy/gl)*mv/G];
     }
-    if(P.w!==undefined) Q.w=P.w;
+    if(P.w!==undefined) Q.w=P.w; if(P.col!==undefined) Q.col=P.col; if(P.bod!==undefined) Q.bod=P.bod;
     if(P.isThread) Q.isThread=P.isThread;
     out[i]=Q;
   }
@@ -13921,7 +13925,7 @@ function dripPaths(paths,g){
       }
       Q[j]=unF(x+lat*rho*hw[bk]*Math.cos(sang), y+tr);
     }
-    if(P.w!==undefined) Q.w=P.w;
+    if(P.w!==undefined) Q.w=P.w; if(P.col!==undefined) Q.col=P.col; if(P.bod!==undefined) Q.bod=P.bod;
     if(P.isThread) Q.isThread=P.isThread;
     out[i]=Q;
   }
@@ -13996,7 +14000,7 @@ function pushPaths(paths,g){
       var k=movePx/S*msc;                   /* mask px -> drawing units */
       Q[j]=[x+gx*k, y+gy*k];
     }
-    if(P.w!==undefined) Q.w=P.w;
+    if(P.w!==undefined) Q.w=P.w; if(P.col!==undefined) Q.col=P.col; if(P.bod!==undefined) Q.bod=P.bod;
     if(P.isThread) Q.isThread=P.isThread;
     out[i]=Q;
   }
@@ -14773,6 +14777,7 @@ function tiltGroups(groups,g){
         if(py<by0)by0=py; if(py>by1)by1=py;
         q[k]=[px,py];
       }
+      if(pl.w!==undefined) q.w=pl.w;
       np.push(q);
     }
     out.push({name:groups[i].name, hex:groups[i].hex, paths:np});
