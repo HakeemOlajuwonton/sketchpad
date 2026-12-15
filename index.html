@@ -633,7 +633,7 @@ html.ui-corridors, html.ui-corridors body{margin:0; height:100%; overflow:hidden
 
 </div>
 <div class="pane-ctl">
-<h1>Plotter Sketchpad <span style="color:var(--dim);font-weight:400"><a href="https://hakeemolajuwonton.github.io/sketchpad/changelog.html" target="_blank" rel="noopener" title="What&rsquo;s new">v458</a> &mdash; Iso city: Shadows, a fine hatch where the sun does not reach</span></h1>
+<h1>Plotter Sketchpad <span style="color:var(--dim);font-weight:400"><a href="https://hakeemolajuwonton.github.io/sketchpad/changelog.html" target="_blank" rel="noopener" title="What&rsquo;s new">v459</a> &mdash; Iso city: a Streets layout and a Look menu of 36 colour treatments, shadows on walls and roofs</span></h1>
 <p class="sub">Turn knobs. Reroll. When it looks like something, download the SVG.</p>
 
 <section class="fold" id="fold_pick"><h2>Pick engine<span class="cnt"></span></h2>
@@ -3366,7 +3366,7 @@ var SPEC={
        one before it the same change read +14.6% the other way, which is what
        "re-take the gates against the REBASED base" is for. */
     /* No line of this entry may end in two brackets and a comma before `occ`: smoke.js reads it that far */
-    ['sun','Light from',0,359,1,123,[1,'°']],['sunel','Sun height',10,80,1,40,[1,'°']],['shp','Shadow pitch',40,300,5,70,[100,' mm']],['shad','Shadows',0,1,1,0,null,{names:['Off','Hatch']}],
+    ['ilook','Look',0,1,1,0],['st','Layout',0,1,1,0,null,{names:['Packed','Streets']}],['hlw','Highlighter width',10,80,1,30,[10,' mm']],['sun','Light from',0,359,1,123,[1,'°']],['sunel','Sun height',10,80,1,40,[1,'°']],['shp','Shadow pitch',40,300,5,70,[100,' mm']],['shad','Shadows',0,1,1,0,null,{names:['Off','Hatch']}],
     ['occ','Occlusion gap',0,80,1,5,[10,' mm']]]],
   /* `occ` IS a legitimate key here, as it is on `iso`: engineHasOcc() scans
      this list for it and switches weaveGroups off for the engine that finds
@@ -11985,6 +11985,64 @@ function pickInks(cols,w,N,pal,dist){
    arithmetic free to disagree with the first, the `penCount` caveat this file
    already carries twice. */
 var PENSEL=null;
+/* ISO CITY LOOKS (docs/specs/2026-12-14-sketchpad-iso-looks_v5.md). Inks whose name starts with @ are not fineliners: highlighters, gel and fluorescent
+   pens. They are their own pens, never merged into the Colours count and never mapped by an Ink set. */
+var LOOKINKS={'@teal highlighter':'#9ccbc9','@orange highlighter':'#f5b59a','@pink highlighter':'#f5b1cc','@mustard highlighter':'#ebd693',
+  '@sky highlighter':'#c3e3f4','@yellow highlighter':'#fbe77a','@hot pink highlighter':'#ff9dc6','@amber highlighter':'#f3c66a','@red highlighter':'#ef9c90','@brown highlighter':'#c8aa95',
+  '@white gel':'#f2f2ee','@gold gel':'#d4af37','@silver gel':'#a9aeb5',
+  '@fluorescent green':'#7cff4f','@fluorescent yellow':'#e8f03a','@fluorescent pink':'#ff3ea5','@fluorescent blue':'#3ea0ff','@fluorescent orange':'#ff7a1a','@fluorescent turquoise':'#2ee6d6'};
+var ISOLOOKS=(function(){
+  var MK={cbd:'@teal highlighter',oldtown:'@orange highlighter',civic:'@pink highlighter',industrial:'@mustard highlighter',port:'@sky highlighter'};
+  var PN={cbd:'#137a6e',oldtown:'#ec7a1c',civic:'#e8729a',industrial:'#c8962e',port:'#5aa9e6'};
+  var NE={cbd:'@fluorescent turquoise',oldtown:'@fluorescent orange',civic:'@fluorescent pink',industrial:'@fluorescent yellow',port:'@fluorescent blue'};
+  var V='#6c3a9c', BLUE='#1d4a86', BLK='#121212', KR='#b98b5c', W='@white gel';
+  var solid=function(ink){ return function(){ return [[ink,45,0.5]]; }; };
+  var one=function(pal,pit){ return function(r){ var t=pal[r%pal.length]; return [[t[0],t[1],pit]]; }; };
+  var T=[{n:'Off'},
+    {n:'Shadows, hatched',shade:['hatch',V]},
+    {n:'Shadows + highlighter',ground:MK,fill:'flat',shade:['hatch',V]},
+    {n:'Shadows, stippled',shade:['dots',V]},
+    {n:'Shadows, solid',shade:['solid','#a58fd0']},
+    {n:'Highlighter lots',ground:MK,fill:'flat'},
+    {n:'Highlighter blocks',ground:MK,fill:'flat',by:'block'},
+    {n:'Highlighter over everything',ground:MK,fill:'flat',over:1},
+    {n:'Highlighter streaks',ground:MK,fill:'streak'},
+    {n:'Highlighter stripes',fill:'band',bands:['@yellow highlighter','@amber highlighter','@orange highlighter','@red highlighter','@brown highlighter']},
+    {n:'Highlighter off-register',fill:'offreg'},
+    {n:'Two highlighters, mixing',fill:'two'},
+    {n:'Big shapes',fill:'big'},
+    {n:'Pen lots',ground:PN},
+    {n:'Pen blocks',ground:PN,by:'block'},
+    {n:'Pen stripes',bands:['#f2c230','#c8962e','#ec7a1c','#d42a2a','#8b5a2b']},
+    {n:'Sanborn map',bld:one([['#e8729a',35],['#f2c230',-35],['#5aa9e6',90],['#8cc44a',0]],0.75)},
+    {n:'Engraved by height',line:'#4b3621',bld:function(r,top){ return [45,-45,0].slice(0,top<0.6?1:top<1.2?2:3).map(function(a){ return ['#8b5a2b',a,1]; }); }},
+    {n:'Colour film',slip:1,bld:one([['#ec7a1c',45],['#c8962e',45],['#6b7a2a',45],['#8b5a2b',45],['#137a6e',45]],0.5)},
+    {n:'Plug-in pop',bld:function(r,top,cut){ return top<cut?null:[[['#d42a2a','#f2c230','#2156c7','#8cc44a','#c2297e'][r%5],45,0.4]]; }},
+    {n:'Two-colour poster',all:'#137a6e',bld:one([['#ec7a1c',45]],0.5)},
+    {n:'Ben-Day dots',dots:['#c2297e','#2156c7']},
+    {n:'Painted streets',roads:'#d42a2a'},
+    {n:'Split fountain, 5 pens',fount:['#ec7a1c','#e8729a','#6c3a9c','#2156c7','#137a6e']},
+    {n:'Split fountain, 3 pens',fount:['#f2c230','#ec7a1c','#c2297e'],blend:0.8},
+    {n:'Riso double',riso:['@fluorescent pink','@fluorescent blue']},
+    {n:'Op-art ripples',rings:['#1a1a1a']},
+    {n:'Op-art, 3 pens',rings:['#c2297e','#ec7a1c','#2156c7']},
+    {n:'Contour ground',topo:1},
+    {n:'Blueprint',paper:BLUE,line:W},
+    {n:'Blueprint + shadows',paper:BLUE,line:W,shade:['hatch',W]},
+    {n:'Blacklight',paper:BLK,line:'@fluorescent green',ground:NE,pitch:1.1},
+    {n:'Blacklight, solid lots',paper:BLK,line:'@fluorescent green',ground:NE,pitch:0.5},
+    {n:'Neon fountain',paper:BLK,fount:['@fluorescent green','@fluorescent yellow','@fluorescent pink','@fluorescent blue']},
+    {n:'Gold on black',paper:BLK,line:'@gold gel',shade:['hatch','@silver gel']},
+    {n:'Kraft and white',paper:KR,bld:solid(W)},
+    {n:'Kraft + shadows',paper:KR,bld:solid(W),shade:['hatch','#4b3621']}];
+  T.MK=MK; return T;
+})();
+/* the colour of the card the look is drawn on, for the preview and the file; '' on white */
+function isoPaper(){ var L=(typeof mode!=='undefined'&&mode==='iso'&&STATE&&STATE.eng.iso)?ISOLOOKS[Math.round(STATE.eng.iso.ilook||0)]:null; return (L&&L.paper)||''; }
+function isoStreaks(){ return typeof mode!=='undefined'&&mode==='iso'&&(ISOLOOKS[Math.round(STATE.eng.iso.ilook||0)]||{}).fill==='streak'; }
+/* the menu is the table's, as Ink set's range is INKSETS' */
+SPEC.iso[1].forEach(function(r){ if(r[0]==='ilook'){ r[3]=ISOLOOKS.length-1; r[7]={names:ISOLOOKS.map(function(t){ return t.n; })}; } });
+
 
 var PENS={};
 function penHex(i,g){
@@ -14010,6 +14068,8 @@ function pushPaths(paths,g){
 }
 function buildGroups(){
   var g=gvals(), groups=applyCopies(cur,g);
+  /* a marker stroke (`hl`, mm) becomes the width multiplier every later stage carries */
+  groups.forEach(function(G){ G.paths.forEach(function(q){ if(q && q.hl) q.w=q.hl/(g.pw/100); }); });
   WPFIELD=null;
   /* WORDPTS USED TO SURVIVE AN ENGINE CHANGE. WPFIELD was cleared every rebuild
      but WORDPTS never was, and only the Record engine ever wrote it -- so
@@ -14549,6 +14609,7 @@ function weightAsWidth(groups,g,extra){
     var out=[];
     G.paths.forEach(function(pl){
       if(!pl||pl.length<2) return;
+      if(pl.w!==undefined){ out.push(pl); return; }      /* a marker stroke keeps its own width */
       var run=[pl[0]], b=weightField(pl,0,g,n), j;
       function flush(){ if(run.length>1){ run.w=1+b; out.push(run); } }
       for(j=1;j<pl.length;j++){
@@ -14600,6 +14661,7 @@ function weightGroups(groups,g){
          a single-path engine keeps its single path and only the extra passes
          fragment. Cheaper and better looking than shattering the base. */
       out.push(pl);
+      if(pl.w!==undefined) return;                       /* a marker stroke keeps its own width */
       var run=[pl[0]], b=weightField(pl,0,g,n), j;
       var runs=[];
       function flush(){ if(run.length>1) runs.push({b:b, p:run}); }
@@ -15041,6 +15103,17 @@ function bandOf(x,y,g,n){
    withdrawn. So the ink set is chosen from the colours that are actually
    there, and inks nothing is assigned to are dropped. */
 function penByColour(groups,g){
+  /* a look's own inks (LOOKINKS) come out first, each its own pen, and the rest is chosen as ever */
+  var LG={}, LN=[], rest=null;
+  groups.forEach(function(G){ G.paths.forEach(function(q){ if(q&&q.col&&q.col.charAt(0)==='@'&&LOOKINKS[q.col]){ if(!LG[q.col]){ LG[q.col]=[]; LN.push(q.col); } LG[q.col].push(q); } }); });
+  if(LN.length){
+    rest=penByColour(groups.map(function(G){ var o={}; Object.keys(G).forEach(function(k){ o[k]=G[k]; }); o.paths=G.paths.filter(function(q){ return !(q&&q.col&&LG[q.col]); }); return o; }),g);
+    if(!PENSEL.inks.length) rest=[];
+    var LP=(PENSEL.pal||INKS), ni=LN.map(function(n,i){ return LP.length+i; });
+    PENSEL.pal=LP.concat(LN.map(function(n){ return {name:n.slice(1),hex:LOOKINKS[n]}; }));
+    PENSEL.inks=ni.concat(PENSEL.inks); PENSEL.names=LN.map(function(n){ return n.slice(1); }).concat(PENSEL.names||[]);
+    return LN.map(function(n){ return {name:n.slice(1),hex:LOOKINKS[n],paths:LG[n]}; }).concat(rest);
+  }
   var N=Math.max(2,Math.round(g.bands||6));
   var cols=[], wsum={}, i;
   /* row 445 (town building bodies take the ink scheme): a set with a `body` list sends a stroke tagged `bod` (a
@@ -15347,6 +15420,7 @@ function applyCopies(paths,g){
          Copies 3 plain, at Weight 2 and at Simplify 3, while the other nine
          engines are untouched. That is a real defect and a separate row. */
       if(src.col!==undefined) q.col=src.col;
+      if(src.hl!==undefined) q.hl=src.hl;      /* the marker's width, read by buildGroups */
       if(src.bod!==undefined) q.bod=src.bod;   /* row 445: the body band rides with the colour, for the same reader */
       gp.push(q);
     }
@@ -15510,6 +15584,7 @@ function unionBox(groups){
    the two files, and nothing in this comment closes it. */
 function buildIso(p){
   var G=Math.max(4,Math.round(p.grid)), detail=Math.round(p.detail);
+  var ST=Math.round(p.st||0), LK=Math.round(p.ilook||0), LS=1.6, RD=0.8, PT=LS+RD, KB=0.1, GL=[]; if(LK && !ISOLOOKS[LK]) LK=0;
   var COS30=0.8660254037844386;
   var fh=p.floor/100, mull=p.mull/100, inset=p.inset/100;
   var minf=Math.round(p.minf), maxf=Math.max(minf+1,Math.round(p.maxf));
@@ -17742,11 +17817,98 @@ function buildIso(p){
   var SHAD=Math.round(p.shad||0), CASTERS=[];
 
   var gx,gy;
-  for(gx=gLo;gx<=gHi;gx++) for(gy=gLo;gy<=gHi;gy++){
+  /* STREETS: the second layout. Square lots with roads between them, low buildings, and about a third of the
+     lots left open, so there is ground for a shadow or a colour to lie on. One unit is still one cell; a lot
+     is LS cells, a road RD. Every footprint is square and no two meet, so the sum of a footprint's centre is
+     an exact front-to-back order. LOTS is what the looks read. */
+  var LOTS=[], ROADS=[], SUP=null;
+  if(ST) (function(){
+    var i,j,k,a0=Math.floor(gLo/PT)-1,a1=Math.ceil(gHi/PT)+1;
+    var DK=['cbd','oldtown','civic','industrial','port'], seeds=[];
+    for(i=0;i<9;i++){ var q=toCell(wcx+(rnd(9001+i*7)-0.5)*Ww*1.15, wcy+(rnd(9002+i*7)-0.5)*Wh*1.15); seeds.push([q[0],q[1],DK[i%5]]); }
+    function dist(x,y){ var b=1e9,r=null; seeds.forEach(function(s){ var dx=x-s[0],dy=y-s[1],e=dx*dx+dy*dy; if(e<b){b=e;r=s[2];} }); return r; }
+    var CORE={cbd:0.85,oldtown:0.5,civic:0.6,industrial:0.12,port:0.22};
+    /* what a call to `fn` adds is one object standing on a square centred at (cx,cy) */
+    function stand(cx,cy,off,prop,lot,fn){
+      var n=solids.length; fn(); var g=solids.splice(n);
+      g.map(function(s,z){ return [s,z]; }).sort(function(a,b){ return (b[0].key-a[0].key)||(b[0].top-a[0].top)||(a[1]-b[1]); })
+       .forEach(function(t,z){ t[0].key=cx+cy-z*1e-5; t[0].prop=prop; t[0].bid=prop?undefined:Math.round((cx+400)*64)*100000+Math.round((cy+400)*64); (off?CASTERS:solids).push(t[0]); });
+    }
+    function build(x,y,w,L,off,cr,fl){
+      var CU=function(a,b){ return a+(b-a)*cr(); };
+      stand(x+w/2,y+w/2,off,0,L,function(){
+        _pick(ARCH,{gx:x+w/2-0.5,gy:y+w/2-0.5,x0:x,y0:y,x1:x+w,y1:y+w,h:fl*fh,floors:fl,fh:fh,core:CORE[L.d],key:0,roll:cr(),
+          cr:cr,CU:CU,detail:detail,mull:mull,facets:facets,acc:acc,solids:solids,landmark:false,lmbox:null}); });
+    }
+    function tree(x,y,off,L,r){ stand(x,y,off,1,L,function(){ boxSolid(x-0.016,y-0.016,x+0.016,y+0.016,0,0.17,0,0); domeSolid(x,y,0.15-0.2*r,r,0.001,6,2,10); }); }
+    function car(x,y,ax,off,L){ var l=0.13,w=0.06; stand(x,y,off,1,L,function(){
+        if(ax) boxSolid(x-l,y-w,x+l,y+w,0,0.08,0,0); else boxSolid(x-w,y-l,x+w,y+l,0,0.08,0,0); }); }
+    function lamp(x,y,off){ stand(x,y,off,1,null,function(){ boxSolid(x-0.012,y-0.012,x+0.012,y+0.012,0,0.5,0,0); boxSolid(x-0.012,y-0.1,x+0.012,y+0.012,0.5,0.52,0.001,0); }); }
+    function ln(x0,y0,x1,y1){ GL.push([[x0,y0,0],[x1,y1,0]]); }
+    function sq(x,y,w){ ln(x,y,x+w,y); ln(x+w,y,x+w,y+w); ln(x+w,y+w,x,y+w); ln(x,y+w,x,y); }
+    function dash(x0,y0,x1,y1,on,off2){ var L=Math.hypot(x1-x0,y1-y0),t; for(t=off2/2;t+on<=L+1e-9;t+=on+off2) ln(x0+(x1-x0)*t/L,y0+(y1-y0)*t/L,x0+(x1-x0)*(t+on)/L,y0+(y1-y0)*(t+on)/L); }
+    /* the dome's block: two lots by two, with the road between them closed */
+    var dc=toCell(wcx,wcy+Wh*0.06), di=Math.round((dc[0]-LS-RD/2)/PT), dj=Math.round((dc[1]-LS-RD/2)/PT);
+    var SW=2*LS+RD; SUP={x:di*PT,y:dj*PT,w:SW,d:'civic',i:di,j:dj,open:true,top:0};
+    function inSup(i,j){ return i>=di&&i<=di+1&&j>=dj&&j<=dj+1; }
+    function seen(x,y,w,top){ var u=[1e9,1e9,-1e9,-1e9]; [[x,y],[x+w,y],[x+w,y+w],[x,y+w]].forEach(function(c){ [0,top].forEach(function(z){ var q=proj(c[0],c[1],z); u=[Math.min(u[0],q[0]),Math.min(u[1],q[1]),Math.max(u[2],q[0]),Math.max(u[3],q[1])]; }); });
+      return !(u[2]<wx0||u[0]>wx1||u[3]<wy0||u[1]>wy1); }
+    for(i=a0;i<=a1;i++) for(j=a0;j<=a1;j++){
+      var X=i*PT,Y=j*PT,cr=cellRnd(i+5000,j+5000),off=!seen(X-RD,Y-RD,LS+2*RD,2.6);
+      if(!seen(X-RD-2,Y-RD-2,LS+2*RD+4,2.6)) continue;
+      if(off&&!(SHAD||LK)) continue;
+      var sup=inSup(i,j), L={x:X,y:Y,w:LS,i:i,j:j,d:dist(X+LS/2,Y+LS/2),open:false,u:cr()};
+      var r=cr(), r2=cr(), m=0.25, W1=LS-2*m, CU=function(a,b){ return a+(b-a)*cr(); };
+      if(!sup){
+        LOTS.push(L); if(!off){ sq(X,Y,LS); sq(X-KB,Y-KB,LS+2*KB); }
+        var lo=Math.max(1,Math.min(minf,4)), hi=Math.max(lo+1,Math.round(maxf*0.36));
+        var fl=function(){ var c=CORE[L.d]; return Math.max(lo,Math.min(hi,Math.round(lo+(hi-lo)*Math.pow(c,1.3)*CU(0.25,1.15)))); };
+        if(r<0.26+0.5*plaza){
+          L.open=true;
+          if(r2<0.27){ /* parking */
+            for(k=0;k<=6;k++){ var t=X+0.2+(LS-0.4)*k/6; ln(t,Y+0.14,t,Y+0.5); ln(t,Y+LS-0.5,t,Y+LS-0.14); }
+            for(k=0;k<6;k++){ t=X+0.2+(LS-0.4)*(k+0.5)/6; if(cr()<0.7) car(t,Y+0.32,0,off,L); if(cr()<0.7) car(t,Y+LS-0.32,0,off,L); }
+          }else if(r2<0.55){ /* paved square with a basin */
+            var np=[5,7,9][Math.floor(cr()*3)]; for(k=1;k<np;k++){ t=0.12+(LS-0.24)*k/np; ln(X+t,Y+0.12,X+t,Y+LS-0.12); ln(X+0.12,Y+t,X+LS-0.12,Y+t); } sq(X+0.12,Y+0.12,LS-0.24);
+            var bx=X+LS*0.5,by=Y+LS*0.5; stand(bx,by,off,1,L,function(){ prismSolid(bx,by,0.17,0,0.05,10,0,0); prismSolid(bx,by,0.05,0.05,0.2,6,0.001,0); });
+            [[0.26,0.26],[LS-0.26,0.26],[0.26,LS-0.26],[LS-0.26,LS-0.26]].forEach(function(q){ tree(X+q[0],Y+q[1],off,L,0.1); });
+          }else if(r2<0.87){ /* green */
+            ln(X+LS/2-0.05,Y,X+LS/2-0.05,Y+LS); ln(X+LS/2+0.05,Y,X+LS/2+0.05,Y+LS);
+            for(k=0;k<9;k++){ if(cr()<0.8) tree(X+LS*((k%3)+0.5)/3+(k%3===1?0.17:0)+CU(-0.07,0.07),Y+LS*(Math.floor(k/3)+0.5)/3+CU(-0.07,0.07),off,L,CU(0.08,0.12)); }
+          }else{ /* a court */
+            sq(X+0.22,Y+0.22,LS-0.44); ln(X+0.22,Y+LS/2,X+LS-0.22,Y+LS/2);
+          }
+        }else if(r2<0.52) build(X+m,Y+m,W1,L,off,cr,fl());
+        else{ /* three quarters built, one planted */
+          var w=(W1-0.12)/2, gap=Math.floor(cr()*4);
+          for(k=0;k<4;k++){ var qx=X+m+(k%2)*(w+0.12), qy=Y+m+(k>>1)*(w+0.12);
+            if(k===gap){ tree(qx+w*0.3,qy+w*0.3,off,L,0.09); tree(qx+w*0.75,qy+w*0.7,off,L,0.1); }
+            else build(qx,qy,w,L,off,cr,Math.max(lo,Math.round(fl()*0.75))); }
+        }
+      }
+      /* the two roads this lot owns: past its far x side and its far y side */
+      [0,1].forEach(function(ax){
+        var P=function(u,v){ return ax?[X+v,Y+LS+u]:[X+LS+u,Y+v]; };      /* u across the road, v along it */
+        if(sup&&((ax?j===dj:i===di))){ if(!ax&&j===dj) ROADS.push([P(KB,-RD+KB),P(RD-KB,-RD+KB),P(RD-KB,-KB),P(KB,-KB)]); return; }
+        var a=P(RD/2,-KB),b=P(RD/2,LS+KB);
+        ROADS.push([P(KB,ax?-KB:-RD+KB),P(RD-KB,ax?-KB:-RD+KB),P(RD-KB,LS+KB),P(KB,LS+KB)]);
+        if(!off){ dash(a[0],a[1],b[0],b[1],0.12,0.1);
+          if(L.u<0.55) for(k=0;k<5;k++){ var u=KB+0.06+(RD-2*KB-0.12)*k/4, c=P(u,-KB-0.02), d=P(u,-KB-0.14); ln(c[0],c[1],d[0],d[1]); } }
+        for(k=0;k<2;k++) if(cr()<0.5){ var v=CU(0.15,LS-0.15), c2=P(RD/2+(k?1:-1)*(RD/2-KB)*0.5,v); car(c2[0],c2[1],ax,off,null); }
+        for(k=0;k<3;k++) if(cr()<0.62){ var c3=P(KB*0.5,LS*(k+0.5)/3); tree(c3[0],c3[1],off,null,0.075); }
+        if(cr()<0.6){ var c4=P(RD-KB*0.5,LS*0.33); lamp(c4[0],c4[1],off); }
+      });
+    }
+    var D=SUP; LOTS.push(D); sq(D.x,D.y,SW); sq(D.x-KB,D.y-KB,SW+2*KB);
+    for(k=1;k<16;k++){ var t2=SW*k/16; ln(D.x+t2,D.y,D.x+t2,D.y+SW); ln(D.x,D.y+t2,D.x+SW,D.y+t2); }
+    for(k=0;k<5;k++){ var e=0.22+(SW-0.44)*k/4; [[e,0.22],[0.22,e],[e,SW-0.22],[SW-0.22,e]].forEach(function(q,z){ if((z===1||z===3)&&(k===0||k===4)) return; tree(D.x+q[0],D.y+q[1],false,D,0.1); }); }
+  })();
+  if(!ST) for(gx=gLo;gx<=gHi;gx++) for(gy=gLo;gy<=gHi;gy++){
     var cb=cellBox(gx,gy,ceiling);
     var offp=cb[2]<wx0||cb[0]>wx1||cb[3]<wy0||cb[1]>wy1;
-    if(offp && (!SHAD||ISOTALLY)) continue;                    /* off-page */
+    if(offp && (!(SHAD||LK)||ISOTALLY)) continue;                    /* off-page */
     if(inDome(gx,gy)) continue;
+    if(LK && !offp) LOTS.push({x:gx,y:gy,w:1,i:gx,j:gy,d:['cbd','oldtown','civic','industrial','port'][Math.floor(rnd(9100+Math.floor(gx/4)*31+Math.floor(gy/4)*17)*5)]});
     var core=hf(gx,gy);
     /* EVERY RANDOM THIS CELL USES COMES FROM HERE, and the plaza test is the
        first of them -- the off-page and reserved-block cells above never reach
@@ -17793,6 +17955,7 @@ function buildIso(p){
     };
     var nS=solids.length;
     _pick(ARCH,c);
+    if(LK) solids.slice(nS).forEach(function(s){ s.bid=(gx+200)*1000+gy+200; });
     if(offp) CASTERS=CASTERS.concat(solids.splice(nS));
   }
 
@@ -17827,15 +17990,16 @@ function buildIso(p){
      the ground. Reported by Phase 0, batch 4 and the selector, decided here. */
   var lgx=dgx+1, lgy=dgy+1, lcr=cellRnd(lgx,lgy);
   var lb=[dgx+0.12, dgy+0.12, dgx+3-0.12, dgy+3-0.12];
+  if(SUP){ var dm=SUP.w*0.18; lb=[SUP.x+dm,SUP.y+dm,SUP.x+SUP.w-dm,SUP.y+SUP.w-dm]; }
   var lc={
     gx:lgx, gy:lgy, x0:lb[0], y0:lb[1], x1:lb[2], y1:lb[3],
     h:(lb[2]-lb[0])/2, floors:maxf, fh:fh, core:1.0,
-    key:(dgx+2)+(dgy+2), roll:lcr(),
+    key:SUP?SUP.x+SUP.y+SUP.w:(dgx+2)+(dgy+2), roll:lcr(),
     cr:lcr, CU:function(a,b){ return a+(b-a)*lcr(); },
     detail:detail, mull:mull, facets:facets, acc:acc,
     solids:solids, landmark:true, lmbox:lb
   };
-  _pick(ARCH,lc);
+  var nL=solids.length; _pick(ARCH,lc); if(LK) solids.slice(nL).forEach(function(s){ s.bid=1; });
   /* AFTER the landmark, because the landmark is a row and a histogram taken
      before it would report the one row whose count is guaranteed as zero. */
   if(ISOTALLY) ISOHIST=selectHistogram();
@@ -17845,7 +18009,7 @@ function buildIso(p){
      them, not the other way round. */
   LAY='ground';
   var gs=Solid(-1e9,-1e9), gi;
-  for(gi=gLo;gi<=gHi+1;gi++){
+  if(ST) gs.e=GL; else for(gi=gLo;gi<=gHi+1;gi++){
     addE(gs,[[gi,gLo,0],[gi,gHi+1,0]]);
     addE(gs,[[gLo,gi,0],[gHi+1,gi,0]]);
   }
@@ -17887,7 +18051,8 @@ function buildIso(p){
      line, distance to the sun) cut by that solid's half-planes, so a solid that pokes through the
      face needs no special case). isocity.py shades the ground only; at this engine's density almost
      no ground shows. Hatch angle and pitch are measured on the page, not on the face. */
-  if(SHAD){
+  if(SHAD||LK){
+    var CXa=pad,CYa=pad,CXb=PGW-pad,CYb=PGH-pad, MK=LK?ISOLOOKS.MK:null;
     var sazR=((p.sun===undefined?123:p.sun)+180)*Math.PI/180, selR=Math.max(10,p.sunel||40)*Math.PI/180;
     /* LD: the way light travels, per unit of fall */
     var LD=[Math.cos(sazR)/Math.tan(selR), Math.sin(sazR)/Math.tan(selR), -1];
@@ -17964,9 +18129,9 @@ function buildIso(p){
       return o;
     }
     /* parallel lines across a planar convex 3D ring, spaced and angled ON THE PAGE, inset by `ins` page units */
-    function ruled(ring,ang,pit,ins,fn){
-      var R2=ring.map(function(v){ return toPage(proj(v[0],v[1],v[2])); }),i,k;
-      var ux=Math.cos(ang),uy=Math.sin(ang),lo=1e9,hi=-1e9,n=ring.length,ar=0;
+    function ruled(ring,ang,pit,ins,fn){ ruledP(ring.map(function(v){ return toPage(proj(v[0],v[1],v[2])); }),ang,pit,ins,fn); }
+    function ruledP(R2,ang,pit,ins,fn){
+      var i,k,ux=Math.cos(ang),uy=Math.sin(ang),lo=1e9,hi=-1e9,n=R2.length,ar=0;
       for(i=0;i<n;i++){ var q=R2[i],q2=R2[(i+1)%n]; ar+=q[0]*q2[1]-q2[0]*q[1]; var d=-q[0]*uy+q[1]*ux; if(d<lo)lo=d; if(d>hi)hi=d; }
       if(Math.abs(ar)<1e-9) return;
       var sg=ar>0?1:-1;
@@ -17977,7 +18142,7 @@ function buildIso(p){
           if(Math.abs(den)<1e-12){ if(num<0){ t0=1;t1=0; break; } continue; }
           var t=-num/den; if(den>0){ if(t>t0)t0=t; } else if(t<t1)t1=t; }
         if(t1-t0<pit*0.25) continue;
-        fn([px+ux*t0,py+uy*t0],[px+ux*t1,py+uy*t1]);
+        fn([px+ux*t0,py+uy*t0],[px+ux*t1,py+uy*t1],k);
       }
     }
     /* page point -> the 3D point on plane n.x=d */
@@ -17993,11 +18158,81 @@ function buildIso(p){
           if((r[1]-r[0])*Lab<0.3*MMU) return;
           sink.push([[a[0]+(b[0]-a[0])*r[0],a[1]+(b[1]-a[1])*r[0],0],[a[0]+(b[0]-a[0])*r[1],a[1]+(b[1]-a[1])*r[1],0]]); }); });
     }
-    solids.forEach(function(S){
+    /* a 60 degree dot screen inside a page ring, every centre `ins` mm clear of it */
+    function dotsIn(R,pitch,ins,fn){ ruledP(R,0,pitch*0.866*MMU,ins*MMU,function(a,b,row){ var u=pitch*MMU,o=(row&1)?0.5:0,x; for(x=(Math.ceil(a[0]/u-o)+o)*u;x<=b[0];x+=u) fn([x,a[1]]); }); }
+    /* contour lines of f over the page: marching squares, the crossings joined cell to cell */
+    function contours(f,nl,fn){ var NX=Math.round(150*PGW),NY=Math.round(150*PGH),Z=[],i,j,lo=1e9,hi=-1e9,k;
+      for(j=0;j<=NY;j++){ Z.push([]); for(i=0;i<=NX;i++){ var v=f(i/NX*PGW,j/NY*PGH); Z[j].push(v); if(v<lo)lo=v; if(v>hi)hi=v; } }
+      for(k=1;k<nl;k++){ var c=lo+(hi-lo)*k/nl+1e-9, adj={}, pt={};
+        var E=function(i,j,h){ var a=Z[j][i],b=h?Z[j][i+1]:Z[j+1][i]; if((a<c)===(b<c)) return null; var t=(c-a)/(b-a),id=i+'_'+j+(h?'h':'v'); pt[id]=[(i+(h?t:0))/NX*PGW,(j+(h?0:t))/NY*PGH,0]; return id; };
+        var join=function(a,b){ (adj[a]||(adj[a]=[])).push(b); (adj[b]||(adj[b]=[])).push(a); };
+        for(j=0;j<NY;j++) for(i=0;i<NX;i++){ var q=[E(i,j,1),E(i+1,j,0),E(i,j+1,1),E(i,j,0)].filter(Boolean); if(q.length===2) join(q[0],q[1]); else if(q.length===4){ join(q[0],q[1]); join(q[2],q[3]); } }
+        var walk=function(s){ var L=[pt[s]],cur=s,nx; while((nx=adj[cur]&&adj[cur].shift())!==undefined){ var z=adj[nx].indexOf(cur); if(z>=0) adj[nx].splice(z,1); L.push(pt[nx]); cur=nx; } if(L.length>2) fn(L,k); };
+        var ks=Object.keys(adj); ks.forEach(function(s){ if(adj[s].length===1) walk(s); }); ks.forEach(function(s){ while(adj[s].length) walk(s); }); } }
+    /* LOOKS: one menu, each entry a whole treatment, never combined. lk = strokes on the ground or on one
+       building, hidden by whatever stands in front; mk = flat marker shapes, done last and drawn first. */
+    if(LK){
+      var T0=ISOLOOKS[LK], MW=(p.hlw||30)/10, mk=[], frame=[[CXa,CYa],[CXb,CYa],[CXb,CYb],[CXa,CYb]];
+      var pg=function(R){ return R.map(function(v){ return toPage(proj(v[0],v[1],v[2]||0)); }); };
+      var sqr=function(L,o){ return [[L.x-o,L.y-o],[L.x+L.w+o,L.y-o],[L.x+L.w+o,L.y+L.w+o],[L.x-o,L.y+L.w+o]]; };
+      var rl=function(R,ang,pit,ins,ink,sink){ ruledP(R,ang*Math.PI/180,pit*MMU,ins*MMU,function(a,b){ var q=[[a[0],a[1],0],[b[0],b[1],0]]; q.ink=ink; sink.push(q); }); };
+      gs.lk=[];
+      var ANG={cbd:30,oldtown:-30,civic:90,industrial:0,port:60};
+      var OF={lot:LOTS.map(function(L){ return [pg(sqr(L,0)),L]; }), block:LOTS.map(function(L){ return [pg(sqr(L,ST?KB:0)),L]; })};
+      /* ground by lot or block: marker, streaks, or hatch at the district's angle */
+      if(T0.ground) OF[T0.by||'lot'].forEach(function(t){ var ink=T0.ground[t[1].d];
+        if(T0.fill==='flat') mk.push({ring:t[0],ink:ink,over:T0.over});
+        else if(T0.fill==='streak') mk.push({ring:t[0],ink:ink,over:1,streak:1});
+        else rl(t[0],ANG[t[1].d],T0.pitch||0.85,0.2,ink,gs.lk); });
+      if(T0.fill==='offreg') OF.lot.forEach(function(t){ var c=[0,0]; t[0].forEach(function(q){ c[0]+=q[0]/4; c[1]+=q[1]/4; });
+        mk.push({ring:t[0].map(function(q){ return [c[0]+(q[0]-c[0])*0.94+3.4*MMU,c[1]+(q[1]-c[1])*0.94-2.4*MMU]; }),ink:MK[t[1].d],over:1}); });
+      if(T0.fill==='two') OF.lot.forEach(function(t){ var z=((t[1].i+2*t[1].j)%3+3)%3;
+        if(z!==2) mk.push({ring:t[0].map(function(q){ return [q[0]-2.8*MMU,q[1]+2*MMU]; }),ink:'@hot pink highlighter',over:1});
+        if(z!==0) mk.push({ring:t[0].map(function(q){ return [q[0]+2.8*MMU,q[1]-1.6*MMU]; }),ink:'@yellow highlighter',over:1}); });
+      if(T0.fill==='big') [['@yellow highlighter',0.30,0.34,0.27],['@hot pink highlighter',0.60,0.60,0.30],['@sky highlighter',0.74,0.24,0.20]].forEach(function(b,i){
+        var R=[],k,m=Math.min(PGW,PGH),j=(rnd(8100+i)-0.5)*0.12; for(k=0;k<40;k++) R.push([PGW*(b[1]+j)+m*b[3]*Math.cos(TAU*k/40),PGH*(b[2]-j)+m*b[3]*Math.sin(TAU*k/40)]);
+        mk.push({ring:R,ink:b[0],over:1}); });
+      if(T0.bands) T0.bands.forEach(function(ink,i,a){ var h=(CYb-CYa)/a.length*0.86, y=CYa+(CYb-CYa)*0.07+i*h, s=(CXb-CXa)*0.16;
+        var R=[[CXa,y-s],[CXb,y+s],[CXb,y+s+h],[CXa,y-s+h]];
+        if(T0.fill==='band') mk.push({ring:R,ink:ink}); else rl(R,20*i,0.8,0,ink,gs.lk); });
+      if(T0.roads) ROADS.forEach(function(R){ rl(pg(R),90,0.5,0.1,T0.roads,gs.lk); });
+      if(T0.all) rl(frame,90,T0.pitch||0.5,0,T0.all,gs.lk);
+      if(T0.dots) OF.lot.forEach(function(t){ var ink=T0.dots[((t[1].i+t[1].j)%2+2)%2];
+        dotsIn(t[0],2.4,1.0,function(c){ var q=[],k; for(k=0;k<=30;k++){ var r=0.85*MMU*(1-k/34),w=TAU*k/10; q.push([c[0]+r*Math.cos(w),c[1]+r*Math.sin(w),0]); } q.ink=ink; gs.lk.push(q); }); });
+      if(T0.rings){ var rc=toPage(proj(SUP?SUP.x+SUP.w/2:dgx+1.5,SUP?SUP.y+SUP.w/2:dgy+1.5,0)), rr, rk=0;
+        for(rr=1.5*MMU;rr<2.2*Math.max(PGW,PGH);rr+=1.5*MMU,rk++){ var rq=[],ra,rn=Math.max(40,Math.min(240,Math.ceil(rr/MMU*3)));
+          var flush=function(){ if(rq.length>1){ rq.ink=T0.rings[rk%T0.rings.length]; gs.lk.push(rq); } rq=[]; };
+          for(ra=0;ra<=rn;ra++){ var rx=rc[0]+rr*Math.cos(TAU*ra/rn),ry=rc[1]+rr*Math.sin(TAU*ra/rn)/Math.sqrt(3);
+            if(rx<CXa-0.02||rx>CXb+0.02||ry<CYa-0.02||ry>CYb+0.02) flush(); else rq.push([rx,ry,0]); }
+          flush(); } }
+      if(T0.topo) contours(function(x,y){ var v=0,i; for(i=0;i<6;i++){ var cx=rnd(8200+i*5)*PGW,cy=rnd(8201+i*5)*PGH,s=0.14+0.24*rnd(8202+i*5),a=-1+2.4*rnd(8203+i*5),dx=x-cx,dy=(y-cy)*1.7; v+=a*Math.exp(-(dx*dx+dy*dy)/(2*s*s)); } return v; },44,
+        function(q,k){ q.ink='#8b5a2b'; gs.lk.push(q); if(k%5===0){ var q2=q.map(function(t){ return [t[0],t[1]+0.22*MMU,0]; }); q2.ink=q.ink; gs.lk.push(q2); } });
+      /* SHADOWS, everywhere the sun does not reach: a face turned from it whole, and a lit wall, a roof or the
+         ground where another solid's shadow falls. As Shadows does it, but with no inset, so a round building's
+         facets run together, and in the look's own hand: hatch, solid, or dots */
+      var shade=function(S,f,sink){
+        var n=f[0], lam=-dt(n,LD), md=T0.shade[0], dot=md==='dots';
+        var add=function(q){ q.ink=T0.shade[1]; q.shade=1; sink.push(q); };
+        ruledP(pg(f[2]),dot?0:Math.PI/4,dot?0.87*MMU:md==='solid'?0.35*MMU:sPitch,dot?0.15*MMU:0,function(a,b,row){
+          (lam<=1e-9?[[0,1]]:castOn(lift3(a,n,f[1]),lift3(b,n,f[1]),S)).forEach(function(r){
+            var A=[a[0]+(b[0]-a[0])*r[0],a[1]+(b[1]-a[1])*r[0],0], B=[a[0]+(b[0]-a[0])*r[1],a[1]+(b[1]-a[1])*r[1],0], o=(row&1)?0.5:0, x;
+            if(!dot){ if(Math.hypot(B[0]-A[0],B[1]-A[1])>0.15*MMU) add([A,B]); return; }
+            if(A[0]>B[0]){ x=A; A=B; B=x; }
+            for(x=(Math.ceil(A[0]/MMU-o)+o)*MMU;x<=B[0];x+=MMU){ var q=[],k; for(k=0;k<=6;k++) q.push([x+0.14*MMU*Math.cos(TAU*k/6),A[1]+0.14*MMU*Math.sin(TAU*k/6),0]); add(q); } }); }); };
+      if(T0.shade) shade(GRND,GRND.pf[0],gs.lk);
+      /* colour on the buildings: every face the camera sees, ruled in the building's ink */
+      if(T0.bld){ var TOPS={}; solids.forEach(function(S){ if(S.bid!==undefined&&!S.prop) TOPS[S.bid]=Math.max(TOPS[S.bid]||0,S.top); });
+        var rank=Object.keys(TOPS).map(function(k){ return TOPS[k]; }).sort(function(a,b){ return b-a; }), cut=rank[Math.floor(rank.length*0.12)]||0;
+        solids.forEach(function(S){ if(S.prop||S.bid===undefined||!S.pf) return; var h=T0.bld(Math.floor(rnd(8300+S.bid*3)*1e6),TOPS[S.bid],cut); if(!h) return; S.lk=[];
+          S.pf.forEach(function(f){ if(f[0][0]+f[0][1]+f[0][2]<=1e-6) return; h.forEach(function(t){ rl(pg(f[2]),t[1],t[2],0,t[0],S.lk); }); }); }); }
+      if(T0.shade) solids.forEach(function(S){ if(S===gs||!S.pf||!S.pf.length) return; S.lk=S.lk||[];
+        S.pf.forEach(function(f){ if(f[0][0]+f[0][1]+f[0][2]>1e-6) shade(S,f,S.lk); }); });
+    }
+    if(SHAD&&!LK) solids.forEach(function(S){
       if(!S.pf || !S.pf.length) return; S.sh=[];
       S.pf.forEach(function(f){ if(f[0][0]+f[0][1]+f[0][2]>1e-6) shadeFace(S,f,S.sh); });
     });
-    gs.sh=[]; shadeFace(GRND,GRND.pf[0],gs.sh);
+    if(SHAD&&!LK){ gs.sh=[]; shadeFace(GRND,GRND.pf[0],gs.sh); }
   }
 
   /* Crop to the drawing area. The city deliberately runs off all four edges,
@@ -18061,11 +18296,15 @@ function buildIso(p){
       for(k3=0;k3<f6.length;k3++) cropInto(f6[k3],out);
       for(;n6<out.length;n6++){ out[n6].lay='shadow'; out[n6].col='#6c3a9c'; }      /* reference purple */
     }
+    if(S===gs && S.lk && S.lk.length){
+      var f7=hlr(S.lk,p,occ);
+      for(k3=0;k3<f7.length;k3++){ var n7=out.length, s7=S.lk[f7[k3].src]; cropInto(f7[k3],out); for(;n7<out.length;n7++){ out[n7].col=s7.ink; out[n7].lay=s7.shade?'shadow':'tint'; } }
+    }
     if(S.h.length){
       var hp2=[], m4;
       for(m4=0;m4<S.h.length;m4++) hp2.push(toPage(proj(S.h[m4][0],S.h[m4][1],S.h[m4][2])));
       var hl=hull(hp2);
-      if(hl) occ.push(hl);
+      if(hl){ occ.push(hl); if(LK) S.pgh=hl; }
     }
   }
   /* [x,y] only, and NOT run through fitPaths: the geometry was fitted to the
@@ -18080,6 +18319,60 @@ function buildIso(p){
      isocity.py writes its three SVG groups in, which is what lets one pen setup
      serve both exports. applyCopies partitions on this when Engine layers is on
      and ignores it entirely when it is off. */
+  if(LK){
+    /* building fills after the linework, on their own occluder list: hlrConvex caches one list at one gap, and
+       taking turns with the linework's gap rebuilt it for every solid (21 s on a dense city, 2 s this way) */
+    var occ2=[], tint=[];
+    for(si=0;si<solids.length;si++){ S=solids[si];
+      if(S.lk&&S!==gs&&S.lk.length) hlr(S.lk,{occ:1},occ2).forEach(function(q){ var n=tint.length; cropInto(q,tint); for(;n<tint.length;n++){ var s8=S.lk[q.src]; tint[n].col=s8.ink; tint[n].lay=s8.shade?'shadow':'tint'; } });
+      if(S.pgh) occ2.push(S.pgh); }
+    out=tint.concat(out);
+    var fl2=[]; if(mk.length){
+      var hh=MW/2, EDGE=0.1*MMU;
+      /* half-planes [nx,ny,c], inside n.p<=c, of a convex ring pushed out by `o` */
+      var planes=function(R,o){ var ar=0,i,n=R.length,L=[]; for(i=0;i<n;i++){ var a=R[i],b=R[(i+1)%n]; ar+=a[0]*b[1]-b[0]*a[1]; }
+        var sg=ar>0?1:-1; for(i=0;i<n;i++){ var c=R[i],d=R[(i+1)%n],ex=d[0]-c[0],ey=d[1]-c[1],l=Math.hypot(ex,ey); if(l<1e-9) continue; var nx=sg*ey/l,ny=-sg*ex/l; L.push([nx,ny,nx*c[0]+ny*c[1]+o]); } return L; };
+      /* the part of the line P+t*U inside half-planes H, leaving out plane number `skip` */
+      var span=function(P,U,H,skip){ var t0=-1e9,t1=1e9; for(var i=0;i<H.length;i++){ if(i===skip) continue; var h=H[i],den=h[0]*U[0]+h[1]*U[1],num=h[2]-h[0]*P[0]-h[1]*P[1];
+          if(Math.abs(den)<1e-12){ if(num<-1e-12) return null; continue; } var t=num/den; if(den>0){ if(t<t1)t1=t; } else if(t>t0)t0=t; } return t1-t0>1e-9?[t0,t1]:null; };
+      var minus=function(iv,cut){ var o=[]; iv.forEach(function(r){ if(!cut||cut[1]<=r[0]||cut[0]>=r[1]){ o.push(r); return; } if(cut[0]>r[0]) o.push([r[0],cut[0]]); if(cut[1]<r[1]) o.push([cut[1],r[1]]); }); return o; };
+      var boxOf=function(R){ var b=[1e9,1e9,-1e9,-1e9]; R.forEach(function(q){ if(q[0]<b[0])b[0]=q[0]; if(q[1]<b[1])b[1]=q[1]; if(q[0]>b[2])b[2]=q[0]; if(q[1]>b[3])b[3]=q[1]; }); return b; };
+      var FR=[[-1,0,-CX0-hh*MMU],[1,0,CX1-hh*MMU],[0,-1,-CY0-hh*MMU],[0,1,CY1-hh*MMU]];
+      var near=[]; solids.forEach(function(S){ if(S.prop||!S.h.length) return; var H=hull(S.h.map(function(v){ return toPage(proj(v[0],v[1],v[2])); })); if(!H) return;
+        var wd=1e9; planes(H,0).forEach(function(a){ var m=1e9; H.forEach(function(q){ m=Math.min(m,a[0]*q[0]+a[1]*q[1]); }); wd=Math.min(wd,a[2]-m); });
+        if(wd>0.8*MW*MMU) near.push({ring:H,box:boxOf(H),pl:planes(H,hh*MMU+EDGE),in:planes(H,hh*MMU+EDGE-1e-7)}); });
+      /* ONE SHAPE, COLOURED BY HAND: trace the edge of what shows, then fill evenly inside it. What shows is the
+         shape less every building silhouette, each held half a tip away */
+      var tidy=function(T){
+        var i,k,A=planes(T.ring,-(hh*MMU+EDGE)), R=A.concat(FR), got=[], far=2*(hh*MMU+EDGE), tb=boxOf(T.ring);
+        var N=T.over?[]:near.filter(function(H){ var b=H.box; return b[0]-far<tb[2]&&b[2]+far>tb[0]&&b[1]-far<tb[3]&&b[3]+far>tb[1]&&!A.some(function(a){ return Math.min.apply(null,H.ring.map(function(q){ return a[0]*q[0]+a[1]*q[1]; }))-far>=a[2]; }); });
+        var put=function(h,own,skip){ var P=[h[0]*h[2],h[1]*h[2]],U=[-h[1],h[0]], iv=span(P,U,R,own?-1:skip); if(!iv) return; iv=[iv];
+          if(own){ var o=span(P,U,own.pl,skip); if(!o) return; iv=[[Math.max(iv[0][0],o[0]),Math.min(iv[0][1],o[1])]]; if(iv[0][1]-iv[0][0]<1e-9) return; }
+          N.forEach(function(H,z){ if(H!==own&&iv.length) iv=minus(iv,span(P,U,own&&z>N.indexOf(own)?H.in:H.pl,-1)); });
+          iv.forEach(function(r){ if(r[1]-r[0]>0.1*MMU) got.push([[P[0]+U[0]*r[0],P[1]+U[1]*r[0]],[P[0]+U[0]*r[1],P[1]+U[1]*r[1]]]); }); };
+        var best=0,bl=0; for(i=0;i<T.ring.length;i++){ var a=T.ring[i],b=T.ring[(i+1)%T.ring.length],l=Math.hypot(b[0]-a[0],b[1]-a[1]); if(l>bl){bl=l;best=i;} }
+        var a0=T.ring[best],b0=T.ring[(best+1)%T.ring.length],nx=(b0[1]-a0[1])/bl,ny=-(b0[0]-a0[0])/bl,lo=1e9,hi=-1e9;
+        T.ring.forEach(function(q){ var d=nx*q[0]+ny*q[1]; if(d<lo)lo=d; if(d>hi)hi=d; }); lo+=hh*MMU+EDGE; hi-=hh*MMU+EDGE;
+        if(hi<=lo) return [];
+        var n=Math.max(1,Math.ceil((hi-lo)/(MW*(T.streak?0.8:0.85)*MMU)));
+        if(T.streak){ for(k=0;k<=n;k++) put([nx,ny,lo+(hi-lo)*k/n],null,-1); return got; }
+        for(i=0;i<R.length;i++) put(R[i],null,i);
+        N.forEach(function(H){ for(var z=0;z<H.pl.length;z++) put(H.pl[z],H,z); });
+        for(k=1;k<n;k++) put([nx,ny,lo+(hi-lo)*k/n],null,-1);
+        return got;
+      };
+      mk.forEach(function(T){ tidy(T).forEach(function(q){ q.lay='wash'; q.hl=MW; q.col=T.ink; fl2.push(q); }); });
+    }
+    if(T0.line) out.forEach(function(q){ if(q.lay!=='shadow'&&q.lay!=='tint') q.col=T0.line; });
+    if(T0.slip) out.forEach(function(q){ if(q.lay==='tint') for(var i=0;i<q.length;i++) q[i]=[q[i][0]+1.4*MMU,q[i][1]-0.9*MMU]; });
+    if(T0.fount){ var FN=T0.fount,FB=T0.blend||0.42; out.forEach(function(q){ var x=0,y=0; q.forEach(function(v){ x+=v[0]/q.length; y+=v[1]/q.length; });
+      var t=Math.max(0,Math.min(FN.length-1-1e-9,(x-CX0)/(CX1-CX0)*(FN.length-1))),i=Math.floor(t),f=t-i,a=0.5-FB/2,u=Math.max(0,Math.min(1,(f-a)/FB));
+      q.col=FN[rnd(Math.round(x*20000)*3+Math.round(y*20000)*7+77)<u*u*(3-2*u)?i+1:i]; }); }
+    if(T0.riso){ var dbl=[]; out.forEach(function(q){ [1,-1].forEach(function(s,z){ var r=q.map(function(v){ return [v[0]+0.6*s*MMU,v[1]+0.15*s*MMU]; }); r.lay=q.lay; r.col=T0.riso[z]; dbl.push(r); }); }); out=dbl; }
+    out=fl2.concat(out);
+    out.layers=['wash','shadow','tint','ground','structure','accent'].filter(function(l){ return out.some(function(q){ return q.lay===l; }); });
+    return out;
+  }
   /* shadows first, they go under the lines. The line after this one is extract.js's end marker for this
      engine and layercheck.js's three layers: leave its bytes alone */
   if(SHAD){ out.layers=['shadow','ground','structure','accent']; return out; }
@@ -49492,6 +49785,7 @@ function paint(){
      Turn True width off to get the old legible-but-lying preview back; it is
      genuinely easier to see structure in at high density. */
   var pxmm=VIEW.s*W/PAGEMM, trueW=(g.truew||0)>0;
+  var CARD=isoPaper(); if(CARD){ ctx.fillStyle=CARD; ctx.fillRect(0,0,W,H); }      /* a look on coloured card */
   var BASELW = trueW ? Math.max(0.35, (g.pw/100)*pxmm)
     : ((mode==='growth'||mode==='harmo'||mode==='hilbert')?2.0:
        (mode==='moire'?0.7:(mode==='chladni'||mode==='disc')?0.85:1.15));
@@ -49558,10 +49852,16 @@ function paint(){
      as a dimmed reference layer, and multiplying them would make the reference
      darker than the live drawing it is there to be read against. */
   var pcomp=ctx.globalCompositeOperation;
-  if(multi) ctx.globalCompositeOperation='multiply';
+  if(multi && !CARD) ctx.globalCompositeOperation='multiply';      /* gel ink on dark card covers, it does not filter */
   for(var G=0;G<groupsDraw.length;G++){
     ctx.strokeStyle=multi?groupsDraw[G].hex:'#191614';
     var P=groupsDraw[G].paths;
+    /* a highlighter's strokes lie wet into one flat shape: one path, one stroke, so an overlap is not darker.
+       The streaks look is the one that wants the overlap, and takes the loop below */
+    if(/highlighter$/.test(groupsDraw[G].name) && P.length && !isoStreaks()){
+      ctx.lineWidth=P[0].w?BASELW*P[0].w:BASELW; ctx.beginPath();
+      P.forEach(function(q){ if(!q||q.length<2) return; n++; ctx.moveTo(TX(q[0][0]),TY(q[0][1])); for(var z=1;z<q.length;z++) ctx.lineTo(TX(q[z][0]),TY(q[z][1])); });
+      ctx.stroke(); continue; }
     for(var i=0;i<P.length;i++){
       var p=P[i]; if(!p||p.length<2)continue;
       /* a run may carry its own width multiplier from Weight mode 1 */
@@ -51585,7 +51885,10 @@ var POINSNAP='';
    in their own ink. Only from Pen map 0 with Engine layers off; a restore or preset does not come here, and
    turning them off again leaves the pens as they are. */
 ENGSET.iso=function(k,v){
-  if(k!=='shad' || !(Math.round(v)>0)) return;
+  if((k!=='shad'&&k!=='ilook') || !(Math.round(v)>0)) return;
+  /* a look needs ground: from the packed city it opens the streets, and lowers a sun still at its default */
+  if(k==='ilook') [['st',0,1],['sunel',40,28]].forEach(function(t){ var E=STATE.eng.iso; if(Math.round(E[t[0]])!==t[1]) return;
+    E[t[0]]=t[2]; var q=specOf(SPEC.iso[1],t[0]), m=document.getElementById('sl_sel_'+t[0]); if(q) repaintRow('sl_',q,t[2]); if(m) m.value=String(t[2]); });
   if(Math.round(STATE.g.pmap||0)!==0 || Math.round(STATE.g.elay||0)>0) return;
   gSet('pmap',3); var sp=specOf(GSPEC,'pmap'); if(sp) repaintRow('gsl_',sp,3);
 };
@@ -52039,9 +52342,12 @@ var HELP={
 'iso.inset':'How far a building is set back inside its own cell, in hundredths of a cell. This is the street width: at 2 the blocks nearly touch and the city reads as one mass, at 30 every building stands alone with air around it. It also decides how much of the ground grid stays visible between them.',
 'iso.facets':'Sides on the round primitives — silos, tanks, and the drum under the AgriDome. 6 reads as faceted and industrial, 24 as smoothly cylindrical. More facets is more line, and past about 16 the extra edges are finer than a pen can resolve at this scale.',
 'iso.accent':'Share of buildings that get their fine detail — crane jibs, roof plant, silo caps, mast tips — GENERATED AT ALL. In the isocity CLI this knob routes those details to a second pen; there is no pen channel here, so in this engine it is a detail-density control on a single pen. 0 gives clean massing, 100 puts something on top of nearly every roof. Only has an effect at Detail 3, which is where that geometry is made.',
+'iso.ilook':'One whole colour treatment at a time, drawn over the same city. The shadow looks shade walls, roofs and the ground, highlighter looks want a thick marker, pen looks use fine hatching, and the last eight are for gel or fluorescent pens on blue, black or brown card. Picking one from the packed city opens the streets, and from a one-pen drawing switches Pen map to True colour. Shadows does nothing while a look is on.',
+'iso.st':'Packed fills every square with a building. Streets puts roads between square lots, keeps the buildings low and leaves about a quarter of the lots as parks, car parks and paved squares, which is where a look puts its colour.',
+'iso.hlw':'Tip width of the highlighter, in mm. Set it to the marker you will load: the strokes are spaced to fill each shape flat and stop half a tip inside its edge. Only the highlighter looks use it.',
 'iso.shad':'Hatch draws thin purple lines on every wall turned from the sun and wherever one building’s shadow falls on another, on a roof or on the street. Turning it on from a one-pen drawing switches Pen map to True colour.',
-'iso.sun':'The direction the sunlight comes from, in degrees round the city plan. At 123 the right-hand walls are in shade and shadows fall to the right. Does nothing with Shadows off.',
-'iso.sunel':'How high the sun stands. Low makes long shadows that bury the streets, high keeps them short beside each building. Does nothing with Shadows off.',
+'iso.sun':'The direction the sunlight comes from, in degrees round the city plan. At 123 the right-hand walls are in shade and shadows fall to the right. Does nothing with Shadows off and no shadow look.',
+'iso.sunel':'How high the sun stands. Low makes long shadows that bury the streets, high keeps them short beside each building. Does nothing with Shadows off and no shadow look.',
 'iso.shp':'Distance between the hatch lines of a shadow, in mm on the page. Tighter is darker and takes longer to plot.',
 'iso.plaza':'Share of cells left empty as plazas and streets. Without any negative space the field reads as a uniform mat of towers with no rhythm — this is what opens it up, and it cuts the path count at the same time, which makes it the cheapest knob here for making a dense grid plottable. 0 keeps the small amount of emptiness the height field produces on its own.',
 
@@ -55600,14 +55906,14 @@ function exportMulti(groups,paths,g,npins){
       (Math.round(g.iring||0)>0 && Math.round(g.ipen||0)===1);
 }
 function svgBody(groups,multi,g,RB){
-  var PAD=5, MM=PAGEMM, s;
+  var PAD=5, MM=PAGEMM, s, DP=isoPaper(); DP=DP?' data-paper="'+DP+'"':'';
   if(!multi){
     /* The sheet is the PAGE, which is PGW x PGH units at MM mm per unit. Both
        axes are the same scale, so the geometry below still multiplies by MM and
        only the header carries the aspect. At a square page PGW=PGH=1 and this
        is character for character the header it always wrote. */
     var PW=mmStr(PGW*MM), PH=mmStr(PGH*MM);
-    s=['<svg xmlns="http://www.w3.org/2000/svg" width="'+PW+'mm" height="'+PH+'mm" viewBox="0 0 '+PW+' '+PH+'">', RB,
+    s=['<svg xmlns="http://www.w3.org/2000/svg" width="'+PW+'mm" height="'+PH+'mm" viewBox="0 0 '+PW+' '+PH+'"'+DP+'>', RB,
        '<g fill="none" stroke="black" stroke-width="0.3">'];
     /* groups[0].paths, not cur -- cur is pre-warp and pre-mask, and exporting
        it would silently ship an unmasked file that does not match the canvas */
@@ -55624,7 +55930,7 @@ function svgBody(groups,multi,g,RB){
     s.push('</g></svg>');
   } else {
     var bb=unionBox(groups), w=((bb[2]-bb[0])*MM+2*PAD), h=((bb[3]-bb[1])*MM+2*PAD);
-    s=['<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="'+w.toFixed(2)+'mm" height="'+h.toFixed(2)+'mm" viewBox="0 0 '+w.toFixed(2)+' '+h.toFixed(2)+'">', RB];
+    s=['<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="'+w.toFixed(2)+'mm" height="'+h.toFixed(2)+'mm" viewBox="0 0 '+w.toFixed(2)+' '+h.toFixed(2)+'"'+DP+'>', RB];
     for(var G=0;G<groups.length;G++){
       /* inkscape:label as well as id. vpype reads the LABEL for a layer's name
          and ignores the id, so the funssor_multi profile's
