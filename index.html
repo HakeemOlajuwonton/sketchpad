@@ -633,7 +633,7 @@ html.ui-corridors, html.ui-corridors body{margin:0; height:100%; overflow:hidden
 
 </div>
 <div class="pane-ctl">
-<h1>Plotter Sketchpad <span style="color:var(--dim);font-weight:400"><a href="https://hakeemolajuwonton.github.io/sketchpad/changelog.html" target="_blank" rel="noopener" title="What&rsquo;s new">v457</a> &mdash; a stroke keeps its ink through Warp, Mask, Ghost, Push and Drip</span></h1>
+<h1>Plotter Sketchpad <span style="color:var(--dim);font-weight:400"><a href="https://hakeemolajuwonton.github.io/sketchpad/changelog.html" target="_blank" rel="noopener" title="What&rsquo;s new">v458</a> &mdash; Iso city: Shadows, a fine hatch where the sun does not reach</span></h1>
 <p class="sub">Turn knobs. Reroll. When it looks like something, download the SVG.</p>
 
 <section class="fold" id="fold_pick"><h2>Pick engine<span class="cnt"></span></h2>
@@ -3365,6 +3365,8 @@ var SPEC={
        objects does. Measured against v238's rewritten occluder -- against the
        one before it the same change read +14.6% the other way, which is what
        "re-take the gates against the REBASED base" is for. */
+    /* No line of this entry may end in two brackets and a comma before `occ`: smoke.js reads it that far */
+    ['sun','Light from',0,359,1,123,[1,'°']],['sunel','Sun height',10,80,1,40,[1,'°']],['shp','Shadow pitch',40,300,5,70,[100,' mm']],['shad','Shadows',0,1,1,0,null,{names:['Off','Hatch']}],
     ['occ','Occlusion gap',0,80,1,5,[10,' mm']]]],
   /* `occ` IS a legitimate key here, as it is on `iso`: engineHasOcc() scans
      this list for it and switches weaveGroups off for the engine that finds
@@ -17735,11 +17737,15 @@ function buildIso(p){
   function inApron(gx,gy){ return gx>=dgx-1&&gx<dgx+4&&gy>=dgy-1&&gy<dgy+4&&!inDome(gx,gy); }
 
   selectTally(!!ISOTALLY);       /* see ISOTALLY above; off on a real page */
+  /* Shadows: 0 = the drawing before them, byte for byte. CASTERS are buildings just off the page whose
+     shadows reach it; they are built and never drawn */
+  var SHAD=Math.round(p.shad||0), CASTERS=[];
 
   var gx,gy;
   for(gx=gLo;gx<=gHi;gx++) for(gy=gLo;gy<=gHi;gy++){
     var cb=cellBox(gx,gy,ceiling);
-    if(cb[2]<wx0||cb[0]>wx1||cb[3]<wy0||cb[1]>wy1) continue;   /* off-page */
+    var offp=cb[2]<wx0||cb[0]>wx1||cb[3]<wy0||cb[1]>wy1;
+    if(offp && (!SHAD||ISOTALLY)) continue;                    /* off-page */
     if(inDome(gx,gy)) continue;
     var core=hf(gx,gy);
     /* EVERY RANDOM THIS CELL USES COMES FROM HERE, and the plaza test is the
@@ -17785,7 +17791,9 @@ function buildIso(p){
       cr:cr, CU:CU, detail:detail, mull:mull, facets:facets, acc:acc,
       solids:solids, landmark:false, lmbox:null
     };
+    var nS=solids.length;
     _pick(ARCH,c);
+    if(offp) CASTERS=CASTERS.concat(solids.splice(nS));
   }
 
   /* THE LANDMARK, THROUGH THE TABLE. What stood here was a bare
@@ -17871,6 +17879,127 @@ function buildIso(p){
      they are 0 at PGW=PGH=1, so this reduces term for term. */
   function toPage(q){ return [pad+(q[0]-wx0)*fs, pad+(q[1]-wy0)*fs]; }
 
+  /* SHADOWS. None of this runs with the knob off.
+     Every solid here is convex, so its faces come from the hull of its own points (no archetype is
+     touched) and everything below is interval arithmetic on lines, never a polygon union.
+     A face turned from the sun is hatched whole. A lit face, a roof or the ground is hatched where
+     the ray back to the sun meets another solid (shadeSpan: a convex polygon in (position along the
+     line, distance to the sun) cut by that solid's half-planes, so a solid that pokes through the
+     face needs no special case). isocity.py shades the ground only; at this engine's density almost
+     no ground shows. Hatch angle and pitch are measured on the page, not on the face. */
+  if(SHAD){
+    var sazR=((p.sun===undefined?123:p.sun)+180)*Math.PI/180, selR=Math.max(10,p.sunel||40)*Math.PI/180;
+    /* LD: the way light travels, per unit of fall */
+    var LD=[Math.cos(sazR)/Math.tan(selR), Math.sin(sazR)/Math.tan(selR), -1];
+    var MMU=1/PAGEMM;                       /* one mm in page units */
+    var sPitch=(p.shp||70)/100*MMU;
+    function sub3(a,b){ return [a[0]-b[0],a[1]-b[1],a[2]-b[2]]; }
+    function crs(a,b){ return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]; }
+    function dt(a,b){ return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; }
+    /* convex polyhedron of a point set: merged planar faces [n,d,ring] */
+    function poly3(h){
+      var P=[],seen={},i,j,k,q,EPS=1e-7;
+      for(i=0;i<h.length;i++){ q=h[i].map(function(v){return Math.round(v*1e7)/1e7;}); k=q.join(); if(!seen[k]){ seen[k]=1; P.push(q); } }
+      if(P.length<3) return [];
+      var a=0,b=-1,c=-1,e=-1,best=0;
+      for(i=1;i<P.length;i++){ q=sub3(P[i],P[a]); k=dt(q,q); if(k>best){best=k;b=i;} }
+      best=1e-12; for(i=1;i<P.length;i++){ q=crs(sub3(P[b],P[a]),sub3(P[i],P[a])); k=dt(q,q); if(k>best){best=k;c=i;} }
+      if(b<0||c<0) return [];
+      var n0=crs(sub3(P[b],P[a]),sub3(P[c],P[a])),L0=Math.sqrt(dt(n0,n0)); n0=n0.map(function(v){return v/L0;});
+      best=1e-6; for(i=0;i<P.length;i++){ k=Math.abs(dt(n0,sub3(P[i],P[a]))); if(k>best){best=k;e=i;} }
+      function ringOf(n,d){
+        var on=P.filter(function(t){ return Math.abs(dt(n,t)-d)<2e-6; });
+        var u=Math.abs(n[0])<0.9?[1,0,0]:[0,1,0], U1=crs(n,u),l=Math.sqrt(dt(U1,U1)); U1=U1.map(function(v){return v/l;}); var V1=crs(n,U1);
+        var H2=hull(on.map(function(t){ var z=[dt(t,U1),dt(t,V1)]; z.p=t; return z; }));
+        return H2?H2.map(function(z){return z.p;}):null;
+      }
+      if(e<0){ var dd=dt(n0,P[a]), r0=ringOf(n0,dd); if(!r0) return []; var m0=n0.map(function(v){return -v;});
+        return [[n0,dd,r0],[m0,-dd,r0.slice().reverse()]]; }
+      var cen=[0,0,0]; [a,b,c,e].forEach(function(t){ for(var z=0;z<3;z++) cen[z]+=P[t][z]/4; });
+      function F(x,y,z){ var n=crs(sub3(P[y],P[x]),sub3(P[z],P[x])),l=Math.sqrt(dt(n,n))||1; n=n.map(function(v){return v/l;});
+        var d=dt(n,P[x]); if(dt(n,cen)>d){ return F(x,z,y); } return {v:[x,y,z],n:n,d:d}; }
+      var fs3=[F(a,b,c),F(a,b,e),F(a,c,e),F(b,c,e)];
+      for(i=0;i<P.length;i++){ if(i===a||i===b||i===c||i===e) continue;
+        var keep=[],ed={},hit=false;
+        fs3.forEach(function(f){ if(dt(f.n,P[i])>f.d+EPS){ hit=true; for(j=0;j<3;j++){ var s=f.v[j],t=f.v[(j+1)%3]; ed[s+'_'+t]=[s,t]; } } else keep.push(f); });
+        if(!hit) continue;
+        Object.keys(ed).forEach(function(kk){ var z=ed[kk]; if(!ed[z[1]+'_'+z[0]]){ var f2=F(z[0],z[1],i); if(f2.n[0]===f2.n[0]) keep.push(f2); } });
+        fs3=keep; }
+      var out3=[];
+      fs3.forEach(function(f){ var nn=dt(f.n,f.n); if(nn<0.5) return;
+        for(var z=0;z<out3.length;z++) if(dt(out3[z][0],f.n)>1-1e-9 && Math.abs(out3[z][1]-f.d)<1e-6) return;
+        var r=ringOf(f.n,f.d); if(r) out3.push([f.n,f.d,r]); });
+      return out3;
+    }
+    var all=solids.concat(CASTERS).filter(function(s){ return s.h&&s.h.length>2 && s.key>-1e8; });
+    all.forEach(function(s){ s.pf=poly3(s.h);
+      var a0=1e9,b0=1e9,a1=-1e9,b1=-1e9; s.h.forEach(function(v){ var a=v[0]+LD[0]*v[2], b=v[1]+LD[1]*v[2]; if(a<a0)a0=a; if(a>a1)a1=a; if(b<b0)b0=b; if(b>b1)b1=b; });
+      s.lb=[a0,b0,a1,b1]; });
+    /* light-space buckets */
+    var LG={}, LC=1;
+    all.forEach(function(s,i){ s.ix=i; for(var a=Math.floor(s.lb[0]/LC);a<=Math.floor(s.lb[2]/LC);a++) for(var b=Math.floor(s.lb[1]/LC);b<=Math.floor(s.lb[3]/LC);b++) (LG[a+'_'+b]||(LG[a+'_'+b]=[])).push(s); });
+    /* the part of segment A->B from which the ray back to the sun meets solid C: [s0,s1] or null.
+       a convex polygon in (s,tau), tau>=eps, cut by C's half-planes */
+    function shadeSpan(A,B,C){
+      var Q=[[0,1e-5],[1,1e-5],[1,1e3],[0,1e3]],i,j,D=sub3(B,A);
+      for(i=0;i<C.pf.length&&Q.length;i++){
+        var n=C.pf[i][0], c0=dt(n,A)-C.pf[i][1]+1e-7, cs=dt(n,D), ct=-dt(n,LD), R2=[];
+        for(j=0;j<Q.length;j++){ var u=Q[j],v=Q[(j+1)%Q.length], fu=c0+cs*u[0]+ct*u[1], fv=c0+cs*v[0]+ct*v[1];
+          if(fu<=0) R2.push(u);
+          if((fu<0&&fv>0)||(fu>0&&fv<0)){ var t=fu/(fu-fv); R2.push([u[0]+(v[0]-u[0])*t,u[1]+(v[1]-u[1])*t]); } }
+        Q=R2; }
+      if(Q.length<3) return null;
+      var lo=1,hi=0; Q.forEach(function(q){ if(q[0]<lo)lo=q[0]; if(q[0]>hi)hi=q[0]; });
+      return hi-lo>1e-9?[lo,hi]:null;
+    }
+    function castOn(A,B,self){
+      var a=[A[0]+LD[0]*A[2],A[1]+LD[1]*A[2]], b=[B[0]+LD[0]*B[2],B[1]+LD[1]*B[2]];
+      var x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0=Math.min(a[1],b[1]),y1=Math.max(a[1],b[1]),seen={},iv=[];
+      for(var i=Math.floor(x0/LC);i<=Math.floor(x1/LC);i++) for(var j=Math.floor(y0/LC);j<=Math.floor(y1/LC);j++){
+        (LG[i+'_'+j]||[]).forEach(function(C){ if(C===self||seen[C.ix]) return; seen[C.ix]=1;
+          if(C.lb[0]>x1||C.lb[2]<x0||C.lb[1]>y1||C.lb[3]<y0) return;
+          var r=shadeSpan(A,B,C); if(r) iv.push(r); }); }
+      iv.sort(function(u,v){return u[0]-v[0];}); var o=[];
+      iv.forEach(function(r){ var l=o[o.length-1]; if(l&&r[0]<=l[1]+1e-9) l[1]=Math.max(l[1],r[1]); else o.push(r.slice()); });
+      return o;
+    }
+    /* parallel lines across a planar convex 3D ring, spaced and angled ON THE PAGE, inset by `ins` page units */
+    function ruled(ring,ang,pit,ins,fn){
+      var R2=ring.map(function(v){ return toPage(proj(v[0],v[1],v[2])); }),i,k;
+      var ux=Math.cos(ang),uy=Math.sin(ang),lo=1e9,hi=-1e9,n=ring.length,ar=0;
+      for(i=0;i<n;i++){ var q=R2[i],q2=R2[(i+1)%n]; ar+=q[0]*q2[1]-q2[0]*q[1]; var d=-q[0]*uy+q[1]*ux; if(d<lo)lo=d; if(d>hi)hi=d; }
+      if(Math.abs(ar)<1e-9) return;
+      var sg=ar>0?1:-1;
+      for(k=Math.ceil(lo/pit);k*pit<=hi;k++){
+        var px=-uy*k*pit, py=ux*k*pit, t0=-1e9,t1=1e9;
+        for(i=0;i<n;i++){ var a=R2[i],b=R2[(i+1)%n],ex=b[0]-a[0],ey=b[1]-a[1],L=Math.hypot(ex,ey); if(L<1e-12) continue;
+          var nx=sg*-ey/L, ny=sg*ex/L, den=nx*ux+ny*uy, num=nx*(px-a[0])+ny*(py-a[1])-ins;
+          if(Math.abs(den)<1e-12){ if(num<0){ t0=1;t1=0; break; } continue; }
+          var t=-num/den; if(den>0){ if(t>t0)t0=t; } else if(t<t1)t1=t; }
+        if(t1-t0<pit*0.25) continue;
+        fn([px+ux*t0,py+uy*t0],[px+ux*t1,py+uy*t1]);
+      }
+    }
+    /* page point -> the 3D point on plane n.x=d */
+    function lift3(q,n,d){ var X=(q[0]-pad)/fs+wx0, Y=(q[1]-pad)/fs+wy0;       /* proj: X=(x-y)c, Y=(x+y)/2-z */
+      var A=[(X/COS30+2*Y)/2,(2*Y-X/COS30)/2,0], nd=n[0]+n[1]+n[2], s=(d-dt(n,A))/nd; return [A[0]+s,A[1]+s,s]; }
+    var GRND={key:-1e9,pf:[[[0,0,1],0,[toCell(wx0,wy0),toCell(wx1,wy0),toCell(wx1,wy1),toCell(wx0,wy1)].map(function(c){return [c[0],c[1],0];})]]};
+    function shadeFace(S,f,sink){
+      var n=f[0], lam=-dt(n,LD);             /* >0 lit */
+      ruled(f[2],Math.PI/4,sPitch,0.18*MMU,function(a,b){
+        if(lam<=1e-9){ sink.push([[a[0],a[1],0],[b[0],b[1],0]]); return; }
+        castOn(lift3(a,n,f[1]),lift3(b,n,f[1]),S).forEach(function(r){
+          var Lab=Math.hypot(b[0]-a[0],b[1]-a[1]);
+          if((r[1]-r[0])*Lab<0.3*MMU) return;
+          sink.push([[a[0]+(b[0]-a[0])*r[0],a[1]+(b[1]-a[1])*r[0],0],[a[0]+(b[0]-a[0])*r[1],a[1]+(b[1]-a[1])*r[1],0]]); }); });
+    }
+    solids.forEach(function(S){
+      if(!S.pf || !S.pf.length) return; S.sh=[];
+      S.pf.forEach(function(f){ if(f[0][0]+f[0][1]+f[0][2]>1e-6) shadeFace(S,f,S.sh); });
+    });
+    gs.sh=[]; shadeFace(GRND,GRND.pf[0],gs.sh);
+  }
+
   /* Crop to the drawing area. The city deliberately runs off all four edges,
      so without this the overhang would push the export's bounding box out and
      the page would grow to fit a city that was supposed to bleed. Liang-Barsky
@@ -17927,6 +18056,11 @@ function buildIso(p){
       for(k3=0;k3<frag.length;k3++) cropInto(frag[k3],out);
       for(;n5<out.length;n5++) out[n5].lay=S.lay;
     }
+    if(S.sh && S.sh.length){
+      var f6=hlr(S.sh,p,occ), n6=out.length;
+      for(k3=0;k3<f6.length;k3++) cropInto(f6[k3],out);
+      for(;n6<out.length;n6++){ out[n6].lay='shadow'; out[n6].col='#6c3a9c'; }      /* reference purple */
+    }
     if(S.h.length){
       var hp2=[], m4;
       for(m4=0;m4<S.h.length;m4++) hp2.push(toPage(proj(S.h[m4][0],S.h[m4][1],S.h[m4][2])));
@@ -17946,6 +18080,9 @@ function buildIso(p){
      isocity.py writes its three SVG groups in, which is what lets one pen setup
      serve both exports. applyCopies partitions on this when Engine layers is on
      and ignores it entirely when it is off. */
+  /* shadows first, they go under the lines. The line after this one is extract.js's end marker for this
+     engine and layercheck.js's three layers: leave its bytes alone */
+  if(SHAD){ out.layers=['shadow','ground','structure','accent']; return out; }
   out.layers=['ground','structure','accent'];
   return out;
 }
@@ -51444,6 +51581,14 @@ ENGSET.rkt=function(k,v){
   var sp=specOf(SPEC.rkt[1],'rwid'); if(sp) repaintRow('sl_',sp,f.W);
 };
 var POINSNAP='';
+/* Turning the iso city's shadows on by hand from one pen switches Pen map to True colour, so they come out
+   in their own ink. Only from Pen map 0 with Engine layers off; a restore or preset does not come here, and
+   turning them off again leaves the pens as they are. */
+ENGSET.iso=function(k,v){
+  if(k!=='shad' || !(Math.round(v)>0)) return;
+  if(Math.round(STATE.g.pmap||0)!==0 || Math.round(STATE.g.elay||0)>0) return;
+  gSet('pmap',3); var sp=specOf(GSPEC,'pmap'); if(sp) repaintRow('gsl_',sp,3);
+};
 ENGSET.poin=function(k,v){
   POINSNAP='';
   if(k!=='tile') return;
@@ -51894,6 +52039,10 @@ var HELP={
 'iso.inset':'How far a building is set back inside its own cell, in hundredths of a cell. This is the street width: at 2 the blocks nearly touch and the city reads as one mass, at 30 every building stands alone with air around it. It also decides how much of the ground grid stays visible between them.',
 'iso.facets':'Sides on the round primitives — silos, tanks, and the drum under the AgriDome. 6 reads as faceted and industrial, 24 as smoothly cylindrical. More facets is more line, and past about 16 the extra edges are finer than a pen can resolve at this scale.',
 'iso.accent':'Share of buildings that get their fine detail — crane jibs, roof plant, silo caps, mast tips — GENERATED AT ALL. In the isocity CLI this knob routes those details to a second pen; there is no pen channel here, so in this engine it is a detail-density control on a single pen. 0 gives clean massing, 100 puts something on top of nearly every roof. Only has an effect at Detail 3, which is where that geometry is made.',
+'iso.shad':'Hatch draws thin purple lines on every wall turned from the sun and wherever one building’s shadow falls on another, on a roof or on the street. Turning it on from a one-pen drawing switches Pen map to True colour.',
+'iso.sun':'The direction the sunlight comes from, in degrees round the city plan. At 123 the right-hand walls are in shade and shadows fall to the right. Does nothing with Shadows off.',
+'iso.sunel':'How high the sun stands. Low makes long shadows that bury the streets, high keeps them short beside each building. Does nothing with Shadows off.',
+'iso.shp':'Distance between the hatch lines of a shadow, in mm on the page. Tighter is darker and takes longer to plot.',
 'iso.plaza':'Share of cells left empty as plazas and streets. Without any negative space the field reads as a uniform mat of towers with no rhythm — this is what opens it up, and it cuts the path count at the same time, which makes it the cheapest knob here for making a dense grid plottable. 0 keeps the small amount of emptiness the height field produces on its own.',
 
 /* ---- Flow 3D ---- */
