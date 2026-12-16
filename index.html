@@ -633,7 +633,7 @@ html.ui-corridors, html.ui-corridors body{margin:0; height:100%; overflow:hidden
 
 </div>
 <div class="pane-ctl">
-<h1>Plotter Sketchpad <span style="color:var(--dim);font-weight:400"><a href="https://hakeemolajuwonton.github.io/sketchpad/changelog.html" target="_blank" rel="noopener" title="What&rsquo;s new">v459</a> &mdash; Iso city: a Streets layout and a Look menu of 36 colour treatments, shadows on walls and roofs</span></h1>
+<h1>Plotter Sketchpad <span style="color:var(--dim);font-weight:400"><a href="https://hakeemolajuwonton.github.io/sketchpad/changelog.html" target="_blank" rel="noopener" title="What&rsquo;s new">v460</a> &mdash; Iso city: the Look menu offers 31 looks, five look-alikes left out (still opened from a saved setting)</span></h1>
 <p class="sub">Turn knobs. Reroll. When it looks like something, download the SVG.</p>
 
 <section class="fold" id="fold_pick"><h2>Pick engine<span class="cnt"></span></h2>
@@ -12035,13 +12035,16 @@ var ISOLOOKS=(function(){
     {n:'Gold on black',paper:BLK,line:'@gold gel',shade:['hatch','@silver gel']},
     {n:'Kraft and white',paper:KR,bld:solid(W)},
     {n:'Kraft + shadows',paper:KR,bld:solid(W),shade:['hatch','#4b3621']}];
+  /* left out of the menu: to the eye each is another look again (4 is 1, 6 is 5, 8 and 10 are 7, 14 is 13). The numbers stay, so a
+     saved setting still opens, and a menu that stands on one of them still names it */
+  [4,6,8,10,14].forEach(function(i){ T[i].old=1; });
   T.MK=MK; return T;
 })();
 /* the colour of the card the look is drawn on, for the preview and the file; '' on white */
 function isoPaper(){ var L=(typeof mode!=='undefined'&&mode==='iso'&&STATE&&STATE.eng.iso)?ISOLOOKS[Math.round(STATE.eng.iso.ilook||0)]:null; return (L&&L.paper)||''; }
 function isoStreaks(){ return typeof mode!=='undefined'&&mode==='iso'&&(ISOLOOKS[Math.round(STATE.eng.iso.ilook||0)]||{}).fill==='streak'; }
 /* the menu is the table's, as Ink set's range is INKSETS' */
-SPEC.iso[1].forEach(function(r){ if(r[0]==='ilook'){ r[3]=ISOLOOKS.length-1; r[7]={names:ISOLOOKS.map(function(t){ return t.n; })}; } });
+SPEC.iso[1].forEach(function(r){ if(r[0]==='ilook'){ r[3]=ISOLOOKS.length-1; r[7]={names:ISOLOOKS.map(function(t){ return t.n; }), skip:ISOLOOKS.map(function(t){ return !!t.old; })}; } });
 
 
 var PENS={};
@@ -53594,7 +53597,7 @@ function mkRow(box,spec,prefix,get,set){
       sel=document.createElement('select'); sel.id=prefix+'sel_'+key; sel.className='menu names';
       names.forEach(function(nm,i){
         var o=document.createElement('option'); o.value=String(+(mn+i*st).toFixed((String(st).split('.')[1]||'').length));
-        o.textContent=nm; sel.appendChild(o);
+        o.textContent=nm; if(spec[7].skip && spec[7].skip[i]) o.hidden=o.disabled=true; sel.appendChild(o);
       });
       rg.hidden=true; nu.hidden=true;
       d.insertBefore(sel, rst);
